@@ -775,7 +775,6 @@
         </button>
         <input id="cf-search-input" class="search-field cf-search-input" type="text" inputmode="text" enterkeyhint="search" spellcheck="false" autocapitalize="off" placeholder="Search chord (e.g. Am7)">
       </div>
-      <button id="cf-picker-toggle" class="btn-secondary cf-picker-toggle" type="button" aria-haspopup="dialog">Choose chord</button>
       <div class="cf-search-status" id="cf-search-status" aria-live="polite"></div>
     </form>
     <div class="cf-board" id="cf-board"></div>
@@ -786,7 +785,10 @@
         <span id="cf-search-count" class="cf-search-count" aria-live="polite"></span>
         <button id="cf-search-next" type="button" class="cf-search-arrow" aria-label="Next voicing">›</button>
       </div>
-      <button class="btn-secondary" id="cf-clear-btn" type="button">Clear all</button>
+      <div class="cf-toolbar-actions">
+        <button id="cf-picker-toggle" class="btn-secondary cf-picker-toggle" type="button" aria-haspopup="dialog">Choose chord</button>
+        <button class="btn-secondary" id="cf-clear-btn" type="button">Clear all</button>
+      </div>
     </div>
   </section>
 

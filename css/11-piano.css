@@ -196,3 +196,11 @@ html[data-theme="dark"] .chip-btn { box-shadow: none; }
 html[data-theme="dark"] .sort-btn-tap { animation: none; }
 
 
+
+/* One octave (C to C, 8 white keys): the keys are wide, so the markers can be bigger. */
+.cf-piano[data-octaves="1"] .cf-key-dot {
+  --cf-key-dot: clamp(28px, 8.4vw, 38px);
+  font-size: clamp(.8rem, 2.5vw, 1rem);
+}
+.cf-piano[data-octaves="1"] .cf-key-black .cf-key-dot { --cf-key-dot: clamp(24px, 6.4vw, 30px); }
+.cf-piano[data-octaves="1"] .cf-key-hint { font-size: clamp(.68rem, 2vw, .82rem); }

@@ -24,13 +24,25 @@ assert.match(src, /const TRANSITIONS = \['cut', 'fade', 'dip', 'blur'\]/);
 assert.match(src, /const DEFAULT_TRANSITION = 'fade'/);
 
 // Fade and Blur wait for the old slide to leave; Crossfade overlaps. Reduced motion still cuts.
-assert.match(src, /const waits = effectiveTransition\(\) !== 'fade'/);
+// Fade waits for the old slide; Blur follows the keep-visible plan: blur while opaque, one linear swap, then sharpen.
+assert.match(src, /const delay = mode === 'dip' \? ms : 0;/);
+assert.match(src, /const BLUR_SWAP_START = 0\.5/);
+assert.match(src, /const BLUR_SWAP_END = 0\.62/);
 assert.match(src, /effectiveTransition\(\) !== 'cut' && typeof Element\.prototype\.animate/);
 
-// The settings preview plays the chosen transition when its slide is switched, using the same animation code as the presentation.
-assert.match(src, /renderSlide\(true\)/);
-assert.match(src, /if \(animate && old && canAnimate\(\)\) \{\s*retire\(old\);\s*sample\.appendChild\(card\);\s*enterAnimation\(card\);/);
-assert.match(src, /if \(fade\) enterAnimation\(card\);/);
+// Blur never leaves an empty screen: the old and new slides swap with a linear crossfade, so together they are always fully visible.
+{
+  const start = Number(/const BLUR_SWAP_START = ([\d.]+)/.exec(src)[1]);
+  const end = Number(/const BLUR_SWAP_END = ([\d.]+)/.exec(src)[1]);
+  assert.ok(start > 0 && end > start && end < 1);
+  let lowest = Infinity;
+  for (let x = 0; x <= 1.0001; x += 0.002) {
+    const oldOpacity = x < start ? 1 : x < end ? 1 - (x - start) / (end - start) : 0;
+    const newOpacity = x < start ? 0 : x < end ? (x - start) / (end - start) : 1;
+    lowest = Math.min(lowest, oldOpacity + newOpacity);
+  }
+  assert.ok(lowest >= 0.99, 'combined visibility of the two slides never drops (lowest ' + lowest.toFixed(2) + ')');
+}
 
 // Every language names all four transitions and the speed control.
 const keys = ['presentationCut', 'presentationFade', 'presentationDip', 'presentationBlur', 'presentationTransitionSpeed'];

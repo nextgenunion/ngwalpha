@@ -441,6 +441,7 @@ window.SONGBOOK_LANG.mn2 = {
   cfMuteAria: (n) => `${n} утсыг дуугүй болгох`,
   cfCellFretAria: (n, f) => `${n} утас, ${f}-р лад`,
   cfFrets: "Лад",
+  cfOctaves: "Октав",
   cfMarker: "Тэмдэглэгээ",
   cfMarkerNote: "Нот",
   cfMarkerFinger: "Хуруу",

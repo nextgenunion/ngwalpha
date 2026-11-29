@@ -259,6 +259,12 @@ html[data-theme="dark"] .cf-dot { color: var(--paper); }
   gap: 10px;
   margin-top: 10px;
 }
+.cf-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
 
 /* The identified chord now lives BELOW the fretboard. Its minimum height is
    stable, so changing from hint → chord → alternatives never kicks the neck

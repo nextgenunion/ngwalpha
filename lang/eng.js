@@ -419,6 +419,7 @@ window.SONGBOOK_LANG.en = {
   cfMuteAria: (n) => `Mute ${n} string`,
   cfCellFretAria: (n, f) => `${n} string, fret ${f}`,
   cfFrets: "Frets",
+  cfOctaves: "Octaves",
   cfMarker: "Marker",
   cfMarkerNote: "Note",
   cfMarkerFinger: "Finger",

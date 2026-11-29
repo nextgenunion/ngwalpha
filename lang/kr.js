@@ -414,6 +414,7 @@ window.SONGBOOK_LANG.kr = {
   cfMuteAria: (n) => `${n} 줄 뮤트`,
   cfCellFretAria: (n, f) => `${n} 줄, ${f}프렛`,
   cfFrets: "프렛",
+  cfOctaves: "옥타브",
   cfMarker: "표시",
   cfMarkerNote: "음",
   cfMarkerFinger: "손가락",

@@ -1474,12 +1474,40 @@
       ? { opacity, filter: `blur(${blurred ? BLUR_PX : 0}px)` }
       : { opacity };
   }
-  // The new slide coming in. Fade and Blur wait (delay) until the old slide has gone.
+  // Blur keeps the text visible the whole time (no empty screen): the old slide
+  // blurs while fully opaque, the blurred old and new slides swap in one quick
+  // linear crossfade, and the new slide sharpens. Positions are shares of the
+  // whole transition (2 x the speed setting).
+  const BLUR_SWAP_START = 0.5; // the old slide is fully blurred and starts giving way
+  const BLUR_SWAP_END = 0.62;  // the new slide has fully taken over
+  function blurOutKeyframes(fromOpacity, fromFilter) {
+    return [
+      { opacity: fromOpacity, filter: fromFilter, easing: 'ease-in' },
+      { opacity: 1, filter: `blur(${BLUR_PX}px)`, offset: BLUR_SWAP_START / BLUR_SWAP_END, easing: 'linear' },
+      { opacity: 0, filter: `blur(${BLUR_PX}px)` },
+    ];
+  }
+  function blurInKeyframes() {
+    return [
+      { opacity: 0, filter: `blur(${BLUR_PX}px)`, easing: 'linear' },
+      { opacity: 1, filter: `blur(${BLUR_PX}px)`, offset: (BLUR_SWAP_END - BLUR_SWAP_START) / (1 - BLUR_SWAP_START), easing: 'ease-out' },
+      { opacity: 1, filter: 'blur(0px)' },
+    ];
+  }
+
+  // The new slide coming in. Crossfade starts at once; Fade waits until the old
+  // slide has gone; Blur follows the three-step plan above.
   function enterAnimation(card) {
     const ms = speedMs(transitionSpeed);
-    const waits = effectiveTransition() !== 'fade';
+    const mode = effectiveTransition();
+    if (mode === 'blur') {
+      const total = ms * 2;
+      card.animate(blurInKeyframes(), { duration: total * (1 - BLUR_SWAP_START), delay: total * BLUR_SWAP_START, fill: 'backwards' });
+      return;
+    }
+    const delay = mode === 'dip' ? ms : 0;
     card.animate([frameOf(0, true), frameOf(1, false)],
-      { duration: ms, delay: waits ? ms : 0, easing: 'ease-in-out', fill: waits ? 'backwards' : 'none' });
+      { duration: ms, delay, easing: 'ease-in-out', fill: delay ? 'backwards' : 'none' });
   }
   function retire(node) {
     let from = parseFloat(getComputedStyle(node).opacity);
@@ -1488,7 +1516,16 @@
     node.classList.remove('is-current');
     node.classList.add('is-leaving');
     node.setAttribute('aria-hidden', 'true');
-    const anim = node.animate([frameOf(from, false), frameOf(0, true)], { duration: speedMs(transitionSpeed), easing: 'ease-in-out', fill: 'forwards' });
+    const ms = speedMs(transitionSpeed);
+    let anim;
+    if (effectiveTransition() === 'blur') {
+      // start from the slide's current blur, so a slide that is interrupted mid-transition does not jump
+      const now = getComputedStyle(node).filter;
+      anim = node.animate(blurOutKeyframes(from, now && now !== 'none' ? now : 'blur(0px)'),
+        { duration: ms * 2 * BLUR_SWAP_END, fill: 'forwards' });
+    } else {
+      anim = node.animate([frameOf(from, false), frameOf(0, true)], { duration: ms, easing: 'ease-in-out', fill: 'forwards' });
+    }
     anim.onfinish = () => node.remove();
   }
 

@@ -186,12 +186,8 @@
   background: transparent;
   cursor: pointer;
 }
-/* Optional tap-first chord search: opens the chord chooser dialog. It is a
-   .btn-secondary, the same pill as Reset in the Presentation settings. */
-.cf-picker-toggle {
-  grid-column: 1 / -1;
-  justify-self: start;
-}
+/* Choose chord opens the chord chooser dialog. It sits next to Clear all and is
+   a .btn-secondary, the same pill as Reset in the Presentation settings. */
 /* The chooser dialog: Note / Type / Extra as chips. */
 .cf-pick-heading {
   margin: 14px 0 8px;

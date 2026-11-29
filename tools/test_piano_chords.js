@@ -84,10 +84,27 @@ const a = CF.analyze();
 check(a.title === 'C/E' && a.noteDetails.map(n => n.name).join('') === 'CEG' && a.noteDetails[0].role === 'ROOT', 'finder analysis names inversion and roles', JSON.stringify(a.noteDetails));
 CF.PianoState.set([0, 1, 2, 3, 4, 5]);
 check(CF.analyze().isHint, 'cluster of unrelated keys is reported as unknown');
+CF.Prefs.pianoOctaves = 2; // two octaves show every voicing exactly as generated
 CF.Search.run('Am7');
 check(CF.Search.results.length === 4 && CF.PianoState.sorted().join(',') === '9,12,16,19', 'search loads root-position Am7 onto the keyboard', CF.PianoState.sorted().join(','));
 CF.Search.move(1);
 check(CF.Search.index === 1 && CF.PianoState.sorted().join(',') === '12,16,19,21', 'search arrows cycle piano inversions', CF.PianoState.sorted().join(','));
+
+// One octave: the keyboard starts on the lowest note, a voicing in the upper octave moves down so it fits,
+// and the chord itself is unchanged.
+CF.Prefs.pianoOctaves = 1;
+CF.Search.run('Am7');
+check(CF.PianoState.sorted().join(',') === '9,12,16,19' && CF.analyze().title === 'Am7', 'one octave: Am7 stays in root position', CF.PianoState.sorted().join(','));
+CF.Search.move(1);
+check(CF.PianoState.sorted().join(',') === '0,4,7,9' && CF.analyze().title === 'C6', 'one octave: an upper-octave inversion moves down an octave (same notes, named C6)', CF.PianoState.sorted().join(','));
+CF.Search.run('G');
+check(CF.analyze().title === 'G', 'one octave: G major (which crosses C) is still root position', CF.analyze().title);
+CF.PianoState.set([7, 11, 14, 17, 21]); // a wide voicing: the top notes fold down so everything fits
+CF.PianoState.fit();
+check(CF.PianoState.sorted().every(k => k >= 7 && k <= 19) && CF.analyze().title.startsWith('G'), 'one octave: a wide voicing folds into the shown keys', CF.PianoState.sorted().join(','));
+CF.PianoState.set([]);
+CF.PianoState.fit();
+CF.Prefs.pianoOctaves = 2;
 CF.Search.run('not-a-chord');
 check(CF.Search.results.length === 0, 'invalid piano search clears results');
 CF.Prefs.instrument = 'guitar';

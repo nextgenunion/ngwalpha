@@ -203,6 +203,7 @@
     labelMode: 'hide', // note | finger | hide
     instrument: 'guitar', // guitar | piano
     pianoLabels: 'note',  // note | hide (pressed-key names on the keyboard)
+    pianoOctaves: 1,      // 1 | 2 — octaves shown on the interactive keyboard (chosen in the menu)
 
     load() {
       try {
@@ -236,6 +237,8 @@
         if (instrument === 'guitar' || (instrument === 'piano' && Piano)) this.instrument = instrument;
         const pianoLabels = localStorage.getItem('ngw-cf-piano-labels');
         if (pianoLabels === 'note' || pianoLabels === 'hide') this.pianoLabels = pianoLabels;
+        const octaves = +localStorage.getItem('ngw-cf-piano-octaves');
+        if (octaves === 1 || octaves === 2) this.pianoOctaves = octaves;
         localStorage.setItem('ngw-cf-range-defaults', '1-7');
         localStorage.setItem('ngw-cf-marker-defaults', 'hide-v1');
       } catch (_) {}
@@ -248,14 +251,49 @@
         localStorage.setItem('ngw-cf-label-mode', this.labelMode);
         localStorage.setItem('ngw-cf-instrument', this.instrument);
         localStorage.setItem('ngw-cf-piano-labels', this.pianoLabels);
+        localStorage.setItem('ngw-cf-piano-octaves', String(this.pianoOctaves));
       } catch (_) {}
     },
   };
 
   /* Piano state: the set of pressed key indexes (0 = C3 … 23 = B4). The lowest
      pressed key is the bass, exactly as on a real keyboard. */
+  // The interactive keyboard shows one octave (13 keys, 8 white) or two (all
+  // 24). With one octave the keyboard starts on the chord's lowest note (or on
+  // C when nothing is pressed), so every chord still fits in root position or
+  // as an inversion. Three octaves would not fit a phone: 21 white keys would
+  // be ~17px wide each.
+  let pianoStart = 0; // first shown key of the one-octave keyboard (always a white key)
+  function pianoWindow() {
+    if (!Piano) return { start: 0, end: -1 };
+    return Prefs.pianoOctaves === 1
+      ? { start: pianoStart, end: pianoStart + 12 }
+      : { start: 0, end: Piano.KEY_COUNT - 1 };
+  }
+  function pianoWhiteCount() {
+    const { start, end } = pianoWindow();
+    let count = 0;
+    for (let i = start; i <= end; i++) if (!Piano.keyInfo(i).black) count++;
+    return count;
+  }
+
   const PianoState = {
     keys: new Set(),
+    // Fits the pressed keys to the shown keys. Two octaves show everything. One
+    // octave moves the keyboard to start on the white key at or below the
+    // lowest pressed key (C when none), then brings any key above it down an
+    // octave. The lowest key stays the bass, so the chord is unchanged.
+    fit() {
+      if (!Piano || Prefs.pianoOctaves !== 1) { pianoStart = 0; return; }
+      const keys = [...this.keys].sort((a, b) => a - b);
+      if (!keys.length) { pianoStart = 0; return; }
+      const shift = keys[0] >= 12 ? 12 : 0; // keep the bass in the lower octave so the keyboard stays inside the 24 keys
+      const moved = keys.map(key => key - shift);
+      let start = moved[0];
+      while (start > 0 && Piano.keyInfo(start).black) start--;
+      pianoStart = Math.min(start, 11);
+      this.keys = new Set(moved.map(key => (key > pianoStart + 12 ? key - 12 : key)));
+    },
     toggle(index) {
       if (this.keys.has(index)) this.keys.delete(index);
       else this.keys.add(index);
@@ -520,13 +558,17 @@
       const host = this.els && this.els.piano;
       if (!host || !Piano) return;
       host.innerHTML = '';
-      host.style.setProperty('--cf-white-count', Piano.WHITE_COUNT);
+      const whiteCount = pianoWhiteCount();
+      host.style.setProperty('--cf-white-count', whiteCount);
+      host.dataset.octaves = String(Prefs.pianoOctaves);
 
       const keys = document.createElement('div');
       keys.className = 'cf-keys';
       const whites = [];
       const blacks = [];
-      for (let i = 0; i < Piano.KEY_COUNT; i++) {
+      const shown = pianoWindow();
+      const startOrdinal = Piano.layout(shown.start).ordinal;
+      for (let i = shown.start; i <= shown.end; i++) {
         const info = Piano.keyInfo(i);
         const pos = Piano.layout(i);
         const btn = document.createElement('button');
@@ -535,7 +577,7 @@
         btn.dataset.key = i;
         btn.setAttribute('aria-pressed', 'false');
         if (info.black) {
-          btn.style.left = `calc(${(pos.center / Piano.WHITE_COUNT * 100).toFixed(4)}% - var(--cf-black-w) / 2)`;
+          btn.style.left = `calc(${((pos.center - startOrdinal) / whiteCount * 100).toFixed(4)}% - var(--cf-black-w) / 2)`;
         }
         // A pressed key shows a round marker with the note name (like the
         // guitar's fretboard dots); unpressed C keys carry a faint octave hint.
@@ -923,6 +965,9 @@
       // A keyboard has no fingering or fret range: just show/hide key names.
       const markerModes = isPiano ? ['note', 'hide'] : ['note', 'finger', 'hide'];
       const activeMarker = isPiano ? Prefs.pianoLabels : Prefs.labelMode;
+      const octaveButtons = [1, 2].map(count =>
+        `<button type="button" data-cf-menu-octaves="${count}" aria-pressed="${Prefs.pianoOctaves === count}">${count}</button>`
+      ).join('');
       const markerButtons = markerModes.map(mode =>
         `<button type="button" data-cf-menu-label-mode="${mode}" aria-pressed="${activeMarker === mode}">${escapeHtmlLocal(tr(markerNames[mode]))}</button>`
       ).join('');
@@ -940,6 +985,11 @@
               `<select id="cf-menu-range-end" aria-label="${escapeHtmlLocal(tr('cfFrets'))} end">${fretOptions(Prefs.rangeEnd)}</select>` +
             `</div>` +
           `</div>`) +
+          (isPiano ?
+          `<div class="cf-menu-section">` +
+            `<span class="cf-menu-label">${escapeHtmlLocal(tr('cfOctaves'))}</span>` +
+            `<div class="cf-menu-segment" role="group" aria-label="${escapeHtmlLocal(tr('cfOctaves'))}">${octaveButtons}</div>` +
+          `</div>` : '') +
           `<div class="cf-menu-section">` +
             `<span class="cf-menu-label">${escapeHtmlLocal(tr('cfMarker'))}</span>` +
             `<div class="cf-menu-segment" role="group" aria-label="${escapeHtmlLocal(tr('cfMarker'))}">${markerButtons}</div>` +
@@ -963,6 +1013,19 @@
         startSelect.addEventListener('change', () => applyRangeValues(+startSelect.value, +endSelect.value, 'start'));
         endSelect.addEventListener('change', () => applyRangeValues(+startSelect.value, +endSelect.value, 'end'));
       }
+      wrap.querySelectorAll('[data-cf-menu-octaves]').forEach(octaveBtn => {
+        octaveBtn.addEventListener('click', () => {
+          const count = +octaveBtn.dataset.cfMenuOctaves;
+          if (count === Prefs.pianoOctaves) return;
+          Prefs.pianoOctaves = count;
+          Prefs.save();
+          PianoState.fit();
+          Search.invalidate();
+          View.buildPiano();
+          update();
+          Menu.syncControls();
+        });
+      });
       wrap.querySelectorAll('[data-cf-menu-label-mode]').forEach(markerBtn => {
         markerBtn.addEventListener('click', () => {
           const mode = markerBtn.dataset.cfMenuLabelMode;
@@ -989,6 +1052,11 @@
       const end = wrap.querySelector('#cf-menu-range-end');
       if (start) start.value = String(Prefs.rangeStart);
       if (end) end.value = String(Prefs.rangeEnd);
+      wrap.querySelectorAll('[data-cf-menu-octaves]').forEach(btn => {
+        const on = +btn.dataset.cfMenuOctaves === Prefs.pianoOctaves;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
       wrap.querySelectorAll('[data-cf-menu-label-mode]').forEach(btn => {
         const current = Prefs.instrument === 'piano' && Piano ? Prefs.pianoLabels : Prefs.labelMode;
         const on = btn.dataset.cfMenuLabelMode === current;
@@ -1543,6 +1611,8 @@
       // Piano voicings are plain key lists; guitar voicings carry string values.
       if (voicing && Array.isArray(voicing.keys)) {
         PianoState.set(voicing.keys);
+        PianoState.fit();
+        if (Prefs.pianoOctaves === 1) View.buildPiano(); // the keyboard starts on the chord's lowest note
         update();
         this.sync();
         return;
@@ -1805,6 +1875,7 @@
       Search.invalidate();
       if (Prefs.instrument === 'piano' && Piano) {
         PianoState.clear();
+        if (Prefs.pianoOctaves === 1) { PianoState.fit(); View.buildPiano(); } // back to C
       } else {
         State.clear();
         View.buildBoard();
