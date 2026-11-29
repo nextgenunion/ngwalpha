@@ -44,6 +44,9 @@
   const TRANSITION_LABELS = { cut: 'presentationCut', fade: 'presentationFade', dip: 'presentationDip', blur: 'presentationBlur' };
   const DEFAULT_TRANSITION = 'fade';
   const LS_TRANSITION_SPEED = 'sb-pres-transition-speed';
+  // The last custom colour of each custom swatch, kept when a fixed colour is picked.
+  const LS_CUSTOM_COLOR = 'sb-pres-custom-';
+  const CUSTOM_COLOR_PICKERS = ['presCustomBgColor', 'presCustomBgGradient', 'presCustomTextColor', 'presEffectCustomColor'];
   // Speed: 1 (slowest) to 10 (fastest) -> 1.5 s down to 0.15 s per fade.
   // 7 is about 0.3 s, what the app always used.
   const SPEED_STEPS = 10;
@@ -449,13 +452,20 @@
       const dot = el('button', 'pres-dot');
       dot.type = 'button';
       dot.setAttribute('aria-label', translate(labelKey));
-      dot.addEventListener('click', () => { mode = slideMode; renderSlide(); });
+      dot.addEventListener('click', () => goTo(slideMode));
       dotFor[slideMode] = dot;
       dots.appendChild(dot);
     });
 
-    const renderSlide = () => {
-      sample.classList.toggle('is-title-preview', mode === 'title');
+    // Switching slides plays the transition chosen in Effects (Cut just swaps),
+    // so the preview shows what the presentation will do. Settings changes that
+    // redraw the same slide never animate.
+    const goTo = (slideMode) => {
+      if (slideMode === mode) return;
+      mode = slideMode;
+      renderSlide(true);
+    };
+    const renderSlide = (animate) => {
       // With the title slide switched off there is only one slide: no dots.
       dots.hidden = titlePrefs.presTitleSlide === false;
       Object.entries(dotFor).forEach(([slideMode, dot]) => dot.setAttribute('aria-current', String(slideMode === mode)));
@@ -467,7 +477,19 @@
           title: titlePrefs.presTitleText === false ? null : song.title,
           artist: titlePrefs.presTitleArtist === false ? null : song.artist,
         };
-      sample.replaceChildren(buildCard(slide));
+      const card = buildCard(slide);
+      card.classList.add('is-current');
+      // The size class sits on the slide itself (not the preview), so a slide
+      // that is fading out keeps its own size while the new one comes in.
+      card.classList.toggle('is-title-card', mode === 'title');
+      const old = sample.querySelector('.pres-slide.is-current');
+      if (animate && old && canAnimate()) {
+        retire(old);
+        sample.appendChild(card);
+        enterAnimation(card);
+      } else {
+        sample.replaceChildren(card);
+      }
     };
 
     let swipeX = null;
@@ -477,8 +499,7 @@
       const dx = event.clientX - swipeX;
       swipeX = null;
       if (Math.abs(dx) < 40) return;
-      mode = dx < 0 ? 'lyrics' : 'title';
-      renderSlide();
+      goTo(dx < 0 ? 'lyrics' : 'title');
     });
     preview.addEventListener('pointercancel', () => { swipeX = null; });
     wrap.append(preview, dots);
@@ -768,6 +789,7 @@
       savePref(LS_TEXT, 'auto');
       savePref(LS_TRANSITION, DEFAULT_TRANSITION);
       savePref(LS_TRANSITION_SPEED, DEFAULT_SPEED);
+      CUSTOM_COLOR_PICKERS.forEach(key => { try { localStorage.removeItem(LS_CUSTOM_COLOR + key); } catch (_) {} });
       settings(translate); // rebuild with the defaults
     });
     const resetRow = el('div', 'settings-row pres-reset-row');
@@ -887,15 +909,31 @@
     button.dataset.presPicker = labelKey;
     button.setAttribute('aria-label', translate(labelKey));
     button.setAttribute('aria-haspopup', 'dialog');
-    const show = (hex) => {
-      button.style.setProperty('--pres-swatch-color', paintCss(hex) || 'conic-gradient(#f44, #fd4, #4d6, #4bf, #84f, #f4a, #f44)');
-      button.dataset.selected = String(!!hex);
-      button.setAttribute('aria-pressed', String(!!hex));
+    // The swatch keeps showing the last custom colour even while a fixed choice
+    // is in use (it is just not highlighted), and one tap brings it back. The
+    // colour is also kept on the device, so it survives closing the app.
+    const memoryKey = LS_CUSTOM_COLOR + labelKey;
+    const fits = (paint) => paint != null && (kind === 'both' || (kind === 'solid') === (typeof paint === 'string'));
+    let remembered = null;
+    try { remembered = readPaint(JSON.parse(localStorage.getItem(memoryKey))); } catch (_) {}
+    if (!fits(remembered)) remembered = null;
+    const remember = (paint) => {
+      if (!paint || JSON.stringify(paint) === JSON.stringify(remembered)) return;
+      remembered = paint;
+      try { localStorage.setItem(memoryKey, JSON.stringify(paint)); } catch (_) {}
     };
-    show(value);
+    const show = () => {
+      button.style.setProperty('--pres-swatch-color', paintCss(value || remembered) || 'conic-gradient(#f44, #fd4, #4d6, #4bf, #84f, #f4a, #f44)');
+      button.dataset.selected = String(!!value);
+      button.setAttribute('aria-pressed', String(!!value));
+    };
+    remember(value);
+    show();
     // Lets the page clear (or set) this swatch when a fixed choice is picked.
-    button.setColor = (hex) => { value = hex || null; show(value); };
+    button.setColor = (hex) => { value = hex || null; remember(value); show(); };
     button.addEventListener('click', () => {
+      // Remembered but not in use: bring it back. Tapping it again edits it.
+      if (!value && remembered) { value = remembered; show(); onInput(value); return; }
       const editor = el('div', 'pres-color-editor');
       const preview = el('div', 'pres-color-sample');
       const defaultColor = typeof fallback === 'function' ? fallback() : fallback;
@@ -983,7 +1021,8 @@
       cancel.addEventListener('click', () => closeModal({ immediate: true }));
       done.addEventListener('click', () => {
         value = draft;
-        show(value);
+        remember(draft);
+        show();
         onInput(value);
         closeModal({ immediate: true });
       });
@@ -1435,6 +1474,13 @@
       ? { opacity, filter: `blur(${blurred ? BLUR_PX : 0}px)` }
       : { opacity };
   }
+  // The new slide coming in. Fade and Blur wait (delay) until the old slide has gone.
+  function enterAnimation(card) {
+    const ms = speedMs(transitionSpeed);
+    const waits = effectiveTransition() !== 'fade';
+    card.animate([frameOf(0, true), frameOf(1, false)],
+      { duration: ms, delay: waits ? ms : 0, easing: 'ease-in-out', fill: waits ? 'backwards' : 'none' });
+  }
   function retire(node) {
     let from = parseFloat(getComputedStyle(node).opacity);
     if (!(from >= 0)) from = 1;
@@ -1462,12 +1508,7 @@
       card.classList.add('is-current');
       stage.appendChild(card);
       fitText();
-      if (fade) {
-        const ms = speedMs(transitionSpeed);
-        const waits = effectiveTransition() !== 'fade'; // Fade and Blur: after the old slide has left
-        card.animate([frameOf(0, true), frameOf(1, false)],
-          { duration: ms, delay: waits ? ms : 0, easing: 'ease-in-out', fill: waits ? 'backwards' : 'none' });
-      }
+      if (fade) enterAnimation(card);
     }
     root.querySelector('.pres-counter').textContent = slides.length ? `${index + 1} / ${slides.length}` : '';
   }

@@ -3952,23 +3952,30 @@ function onPlaylistDragStart(e, li) {
 // DOMRect> captured immediately before the DOM reorder that triggered
 // this call; dragLi is excluded since its own motion is driven directly
 // by the pointer, not this spring.
+// A row may still be part-way through an earlier slide when the next
+// reorder happens (a fast drag). Its slide is cleared first so its natural
+// position can be measured, then the new slide starts from where the row
+// visually was; otherwise it would jump.
 function flipReorderedSiblings(listEl, dragLi, beforeRects) {
   Array.from(listEl.children).forEach(child => {
     if (child === dragLi) return;
     const before = beforeRects.get(child);
     if (!before) return;
-    const after = child.getBoundingClientRect();
-    const deltaY = before.top - after.top;
-    if (Math.abs(deltaY) < 1) return; // didn't actually move — nothing to animate
     if (child._reorderCleanup) {
       child.removeEventListener('transitionend', child._reorderCleanup);
-      child.style.transition = 'none';
+      child._reorderCleanup = null;
     }
+    child.style.transition = 'none';
+    child.style.transform = '';
+    const after = child.getBoundingClientRect(); // natural position, no slide applied
+    const deltaY = before.top - after.top;
+    if (Math.abs(deltaY) < 1) { child.style.transition = ''; return; } // didn't actually move — nothing to animate
     child.style.transform = `translateY(${deltaY}px)`;
     void child.offsetWidth; // force the browser to register the start position before animating away from it
     child.style.transition = 'transform .38s var(--press-ease)';
     requestAnimationFrame(() => { child.style.transform = ''; });
-    const cleanup = () => {
+    const cleanup = (ev) => {
+      if (ev && ev.propertyName && ev.propertyName !== 'transform') return;
       child.style.transition = '';
       child.removeEventListener('transitionend', cleanup);
       child._reorderCleanup = null;
@@ -3980,6 +3987,25 @@ function flipReorderedSiblings(listEl, dragLi, beforeRects) {
 /* @end:flipReorderedSiblings */
 
 /* @begin:onPlaylistDragMove */
+// Moves the dragged row to a new place in the list without it moving on
+// screen: its slot changes, so the translate that follows the finger is
+// recomputed from where the row visually is. (It used to be reset to 0,
+// which made the row jump by up to half a row at every reorder.)
+function moveDraggedRow(listEl, referenceNode, pointerY) {
+  const rect = dragLi.getBoundingClientRect();
+  const visualCenter = rect.top + rect.height / 2; // scale grows around the centre, so the centre is stable
+  const beforeRects = new Map();
+  Array.from(listEl.children).forEach(c => { if (c !== dragLi) beforeRects.set(c, c.getBoundingClientRect()); });
+  listEl.insertBefore(dragLi, referenceNode);
+  dragLi.style.transition = 'none';
+  dragLi.style.transform = 'none';
+  const natural = dragLi.getBoundingClientRect(); // its new slot, no offset applied
+  const dy = visualCenter - (natural.top + natural.height / 2);
+  dragLi.style.transform = `translateY(${dy}px) scale(1.035)`;
+  dragStartY = pointerY - dy; // later moves keep tracking the finger from here
+  flipReorderedSiblings(listEl, dragLi, beforeRects);
+}
+
 function onPlaylistDragMove(e) {
   if (!dragLi) return;
   const dy = e.clientY - dragStartY;
@@ -3996,21 +4022,11 @@ function onPlaylistDragMove(e) {
     const sCenter = sRect.top + sRect.height / 2;
     const dragIsBeforeSib = !!(dragLi.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_FOLLOWING);
     if (dragIsBeforeSib && dragCenter > sCenter) {
-      const beforeRects = new Map();
-      Array.from(listEl.children).forEach(c => { if (c !== dragLi) beforeRects.set(c, c.getBoundingClientRect()); });
-      listEl.insertBefore(dragLi, sib.nextSibling);
-      flipReorderedSiblings(listEl, dragLi, beforeRects);
-      dragStartY = e.clientY;
-      dragLi.style.transform = 'translateY(0) scale(1.035)';
+      moveDraggedRow(listEl, sib.nextSibling, e.clientY);
       break;
     }
     if (!dragIsBeforeSib && dragCenter < sCenter) {
-      const beforeRects = new Map();
-      Array.from(listEl.children).forEach(c => { if (c !== dragLi) beforeRects.set(c, c.getBoundingClientRect()); });
-      listEl.insertBefore(dragLi, sib);
-      flipReorderedSiblings(listEl, dragLi, beforeRects);
-      dragStartY = e.clientY;
-      dragLi.style.transform = 'translateY(0) scale(1.035)';
+      moveDraggedRow(listEl, sib, e.clientY);
       break;
     }
   }
@@ -4039,7 +4055,13 @@ function onPlaylistDragEnd() {
   li.addEventListener('transitionend', cleanup);
   li.classList.remove('is-dragging');
   commitPlaylistOrderFromDom();
-  renderPlaylistView(); // refresh the small queue-position numbers to match the new order
+  // Refresh the small queue-position numbers in place. Rebuilding the whole
+  // list here (as this used to) threw away the row that was playing its drop
+  // animation, so it flickered instead of settling.
+  Array.from(document.getElementById('playlist-song-list').children).forEach((row, i) => {
+    const queueIndex = row.querySelector('.queue-index');
+    if (queueIndex) queueIndex.textContent = String(i + 1);
+  });
 }
 /* @end:onPlaylistDragEnd */
 
@@ -4109,11 +4131,7 @@ function openModal(title, bodyEl, options = {}) {
   // resizes the visual viewport. Only its compositor translate may change.
   // Keeping the overlay's height/offset fixed prevents the instantaneous
   // re-center that previously occurred before our easing could run.
-  const vv = window.visualViewport;
-  overlay._baseViewportHeight = vv ? vv.height : window.innerHeight;
-  overlay.style.height = `${Math.round(overlay._baseViewportHeight)}px`;
-  overlay.style.setProperty('--modal-height-limit', `${Math.floor(Math.min(overlay._baseViewportHeight * .78, overlay._baseViewportHeight - 32))}px`);
-  overlay.style.top = `${Math.round(vv ? vv.offsetTop : 0)}px`;
+  anchorModalOverlay(overlay, modalBaseViewportHeight());
   overlay.style.removeProperty('--keyboard-card-shift');
   if (card) {
     card.style.maxHeight = '';
@@ -4305,6 +4323,33 @@ function bindModalShell() {
 }
 /* @end:bindModalShell */
 
+/* @begin:modalBaseViewportHeight */
+// The height a dialog is laid out against: the keyboard-free viewport.
+// A dialog opened while the on-screen keyboard is still up (for example the
+// search settings button tapped while typing in the search box) used to be
+// anchored to the short, keyboard-reduced height, and kept it after the
+// keyboard closed: the dark backdrop stopped part-way down the screen and the
+// card was cut off. initViewportSync() tracks the keyboard-free height.
+let ngwNormalViewportHeight = 0;
+function modalBaseViewportHeight() {
+  const vv = window.visualViewport;
+  const current = vv ? vv.height : window.innerHeight;
+  const keyboardUp = !!vv && vv.scale <= 1.01 && ngwNormalViewportHeight - current > 120;
+  return { height: keyboardUp ? ngwNormalViewportHeight : current, top: keyboardUp || !vv ? 0 : vv.offsetTop };
+}
+/* @end:modalBaseViewportHeight */
+
+/* @begin:anchorModalOverlay */
+// Fixes the overlay (and the card's height limit) to one height so the dialog
+// does not re-centre while the keyboard slides in and out.
+function anchorModalOverlay(overlay, { height, top }) {
+  overlay._baseViewportHeight = height;
+  overlay.style.height = `${Math.round(height)}px`;
+  overlay.style.setProperty('--modal-height-limit', `${Math.floor(Math.min(height * .78, height - 32))}px`);
+  overlay.style.top = `${Math.round(top)}px`;
+}
+/* @end:anchorModalOverlay */
+
 /* @begin:initViewportSync */
 // A phone keyboard changes visualViewport.height repeatedly while sliding in.
 // The modal overlay is anchored at its original size when opened, rather
@@ -4317,6 +4362,7 @@ function initViewportSync() {
   const KEYBOARD_MIN_PX = 120;
   const vv = window.visualViewport;
   let normalHeight = vv.height;
+  ngwNormalViewportHeight = normalHeight;
   let keyboardOpen = false;
   let frame = 0;
   const sync = () => {
@@ -4328,6 +4374,13 @@ function initViewportSync() {
     const typing = focused && (focused.matches?.('input, textarea, [contenteditable="true"]') || keyboardOpen);
     const open = vv.scale <= 1.01 && (baseline - vv.height) > KEYBOARD_MIN_PX && !!typing;
     if (!open && !keyboardOpen) normalHeight = Math.max(normalHeight, vv.height);
+    ngwNormalViewportHeight = normalHeight;
+    // A dialog opened while the keyboard was still sliding away may have been
+    // anchored a little short. Once the keyboard is fully gone, anchor it to
+    // the real height so the backdrop and card are never left cut off.
+    if (card && !open && !keyboardOpen && vv.height >= normalHeight - 2 && overlay._baseViewportHeight < vv.height - 2) {
+      anchorModalOverlay(overlay, { height: vv.height, top: vv.offsetTop });
+    }
     if (card) {
       if (open) {
         // Only constrain dialogs too tall for the visible area. For small
@@ -4365,7 +4418,7 @@ function initViewportSync() {
   vv.addEventListener('scroll', schedule);
   window.addEventListener('resize', schedule);
   // Orientation changes establish a new keyboard-free baseline.
-  window.addEventListener('orientationchange', () => { normalHeight = vv.height; schedule(); });
+  window.addEventListener('orientationchange', () => { normalHeight = vv.height; ngwNormalViewportHeight = normalHeight; schedule(); });
 }
 /* @end:initViewportSync */
 

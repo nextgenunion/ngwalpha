@@ -327,9 +327,9 @@ html.pres-open, html.pres-open body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .pres-dot::after { transition: none; } }
 .pres-background-sample { padding: 6%; }
 .pres-background-sample .pres-slide { font-size: clamp(.66rem, 3.7cqw, 1.75rem); max-width: 100%; }
-.pres-background-sample.is-title-preview .pres-slide { font-size: clamp(.85rem, 6cqw, 1.8rem); }
-.pres-background-sample.is-title-preview .pres-title-number { font-size: .55em; }
-.pres-background-sample.is-title-preview .pres-title-artist { font-size: .45em; }
+.pres-background-sample .pres-slide.is-title-card { font-size: clamp(.85rem, 6cqw, 1.8rem); }
+.pres-background-sample .is-title-card .pres-title-number { font-size: .55em; }
+.pres-background-sample .is-title-card .pres-title-artist { font-size: .45em; }
 .pres-font-style-toggle .seg-toggle-btn { padding-inline: 5px; font-size: .69rem; white-space: nowrap; }
 @media (max-width: 360px) { .pres-font-style-toggle .seg-toggle-btn { padding-inline: 3px; font-size: .65rem; } }
 

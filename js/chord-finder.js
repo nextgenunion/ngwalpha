@@ -537,9 +537,13 @@
         if (info.black) {
           btn.style.left = `calc(${(pos.center / Piano.WHITE_COUNT * 100).toFixed(4)}% - var(--cf-black-w) / 2)`;
         }
-        const label = document.createElement('span');
-        label.className = 'cf-key-label';
-        btn.appendChild(label);
+        // A pressed key shows a round marker with the note name (like the
+        // guitar's fretboard dots); unpressed C keys carry a faint octave hint.
+        const dot = document.createElement('span');
+        dot.className = 'cf-key-dot';
+        const hint = document.createElement('span');
+        hint.className = 'cf-key-label cf-key-hint';
+        btn.append(dot, hint);
         (info.black ? blacks : whites).push(btn);
       }
       // Black keys come last in the DOM so they sit above the white keys.
@@ -560,8 +564,10 @@
       });
     },
 
-    /** Sync pressed keys and their labels. Unpressed C keys carry a faint
-        octave marker (C3, C4) so the player can find their place. */
+    /** Sync pressed keys: a pressed key gets a round marker with its note
+        name (or an empty marker when names are hidden), like the guitar's
+        dots. Unpressed C keys carry a faint octave marker (C3, C4) so the
+        player can find their place. */
     renderPiano() {
       const host = this.els && this.els.piano;
       if (!host || !Piano) return;
@@ -570,13 +576,12 @@
         const on = PianoState.keys.has(info.index);
         btn.classList.toggle('cf-on', on);
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        const label = btn.firstElementChild;
-        let text = '';
-        let hint = false;
-        if (on && Prefs.pianoLabels === 'note') text = displayNote(info.pc);
-        else if (!on && info.pc === 0) { text = `${displayNote(0)}${info.octave}`; hint = true; }
-        label.textContent = text;
-        label.classList.toggle('cf-key-hint', hint);
+        const dot = btn.querySelector('.cf-key-dot');
+        const hint = btn.querySelector('.cf-key-hint');
+        const named = on && Prefs.pianoLabels === 'note';
+        dot.textContent = named ? displayNote(info.pc) : '';
+        dot.classList.toggle('cf-dot-unlabeled', on && !named);
+        hint.textContent = !on && info.pc === 0 ? `${displayNote(0)}${info.octave}` : '';
       });
     },
 
@@ -796,38 +801,62 @@
       return out + '</svg>';
     },
 
-    /** Two-octave keyboard as inline SVG with the pressed keys highlighted.
-        Uses the same fixed ivory/ebony colours as the interactive keyboard so
-        it reads identically in light and dark themes. */
+    /** Keyboard diagram as inline SVG, drawn the way the guitar diagram is:
+        neutral key outlines and the pressed notes as round markers carrying
+        the note name. Only the keys around the chord are shown (from the C
+        at or below the lowest note, at least one octave plus one key) so the
+        keys stay big. Fixed ivory/ebony/marker colours keep it readable in
+        light and dark themes. Used by the song's chord popup and Display mode. */
     pianoSvg(keys) {
       const on = new Set(keys);
-      const wW = 40, wH = 176, bW = 25, bH = 108, pad = 10;
-      const W = pad * 2 + Piano.WHITE_COUNT * wW;
+      const sorted = [...on].sort((a, b) => a - b);
+      let first = sorted.length ? sorted[0] : 0;
+      while (first > 0 && Piano.keyInfo(first).pc !== 0) first--; // start on a C
+      let last = Math.min(Math.max(first + 12, sorted.length ? sorted[sorted.length - 1] : first + 12), Piano.KEY_COUNT - 1);
+      while (last < Piano.KEY_COUNT - 1 && Piano.keyInfo(last).black) last++; // end on a white key
+      const startOrd = Piano.layout(first).ordinal;
+      const whiteCount = Piano.layout(last).ordinal - startOrd + 1;
+      const wW = 48, wH = 150, bW = 30, bH = 92, pad = 10;
+      const W = pad * 2 + whiteCount * wW;
       const H = pad * 2 + wH;
       const showNames = Prefs.pianoLabels === 'note';
-      const spoken = [...on].sort((a, b) => a - b).map(k => {
+      const spoken = sorted.map(k => {
         const info = Piano.keyInfo(k);
         return `${displayNote(info.pc)}${info.octave}`;
       }).join(', ');
+      // A round marker on a key: the note name, or a small centre point when names are hidden.
+      // Longer names (fixed-do "Sol♯") get a smaller font so they still fit.
+      const marker = (info, cx, cy, r, black) => {
+        const kind = black ? '-black' : '';
+        let out = `<circle class="cf-pd-dot${kind}" cx="${cx}" cy="${cy}" r="${r}"/>`;
+        if (showNames) {
+          const name = displayNote(info.pc);
+          const size = Math.round(r * (name.length <= 1 ? 1.1 : name.length === 2 ? .92 : name.length === 3 ? .74 : .6));
+          out += `<text class="cf-pd-num${kind}" x="${cx}" y="${cy}" font-size="${size}" text-anchor="middle" dominant-baseline="central">${name}</text>`;
+        } else {
+          out += `<circle class="cf-pd-pip${kind}" cx="${cx}" cy="${cy}" r="${Math.round(r * .3)}"/>`;
+        }
+        return out;
+      };
 
       let out = `<svg class="cf-diagram cf-piano-diagram" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeAttr(`${tr('chordFinderTitle')} — ${spoken}`)}" preserveAspectRatio="xMidYMid meet">`;
-      const labels = [];
+      const markers = [];
       const blacks = [];
-      for (let i = 0; i < Piano.KEY_COUNT; i++) {
+      for (let i = first; i <= last; i++) {
         const info = Piano.keyInfo(i);
         const pos = Piano.layout(i);
         if (info.black) { blacks.push({ i, info, pos }); continue; }
-        const x = pad + pos.ordinal * wW;
-        out += `<rect class="cf-pd-white${on.has(i) ? ' is-on' : ''}" x="${x}" y="${pad}" width="${wW}" height="${wH}" rx="7" ry="7"/>`;
-        if (on.has(i) && showNames) labels.push(`<text class="cf-pd-label is-white" x="${x + wW / 2}" y="${pad + wH - 18}" text-anchor="middle" dominant-baseline="central">${displayNote(info.pc)}</text>`);
+        const x = pad + (pos.ordinal - startOrd) * wW;
+        out += `<rect class="cf-pd-white" x="${x}" y="${pad}" width="${wW}" height="${wH}" rx="5" ry="5"/>`;
+        if (on.has(i)) markers.push(marker(info, x + wW / 2, pad + wH - 28, 17, false));
       }
       // Black keys are drawn after every white key so they sit on top.
       for (const { i, info, pos } of blacks) {
-        const x = pad + pos.center * wW - bW / 2;
-        out += `<rect class="cf-pd-black${on.has(i) ? ' is-on' : ''}" x="${x}" y="${pad}" width="${bW}" height="${bH}" rx="6" ry="6"/>`;
-        if (on.has(i) && showNames) labels.push(`<text class="cf-pd-label is-black" x="${x + bW / 2}" y="${pad + bH - 16}" text-anchor="middle" dominant-baseline="central">${displayNote(info.pc)}</text>`);
+        const x = pad + (pos.center - startOrd) * wW - bW / 2;
+        out += `<rect class="cf-pd-black" x="${x}" y="${pad}" width="${bW}" height="${bH}" rx="4" ry="4"/>`;
+        if (on.has(i)) markers.push(marker(info, x + bW / 2, pad + bH - 24, 14, true));
       }
-      return out + labels.join('') + '</svg>';
+      return out + markers.join('') + '</svg>';
     },
 
     render() {
@@ -1627,49 +1656,30 @@
       { id: 'power', label: 'cfPickerPower', extras: { '': '5' } },
     ],
     extraLabels: { '': 'cfPickerNone', '7': '7', 'maj7': 'maj7', '6': '6', 'add9': 'add9', '9': '9' },
+    // What is chosen in the chooser dialog.
+    state: { root: 'C', quality: 'major', extra: '' },
     els() {
-      return {
-        toggle: document.getElementById('cf-picker-toggle'),
-        container: document.getElementById('cf-picker'),
-        root: document.getElementById('cf-picker-root'),
-        quality: document.getElementById('cf-picker-quality'),
-        extra: document.getElementById('cf-picker-extra'),
-      };
-    },
-    // Rebuild native selects rather than adding heavy custom dropdown widgets.
-    setOptions(select, entries, selected) {
-      if (!select) return;
-      select.replaceChildren();
-      entries.forEach(([value, label]) => {
-        const option = document.createElement('option');
-        option.value = value;
-        option.textContent = label;
-        select.append(option);
-      });
-      if (entries.some(([value]) => value === selected)) select.value = selected;
+      return { toggle: document.getElementById('cf-picker-toggle') };
     },
     quality() {
-      const { quality } = this.els();
-      return this.qualities.find(item => item.id === (quality && quality.value)) || this.qualities[0];
+      return this.qualities.find(item => item.id === this.state.quality) || this.qualities[0];
     },
-    rebuildExtras(keep = '') {
-      const { extra } = this.els();
-      const choices = Object.entries(this.quality().extras)
+    // The extras that exist for the chosen type (each one checked against ChordCore).
+    extraChoices() {
+      return Object.entries(this.quality().extras)
         .filter(([, suffix]) => Core.TYPES.some(type => type.suffix === suffix))
         .map(([value]) => [value, tr(this.extraLabels[value])]);
-      this.setOptions(extra, choices, keep);
     },
     symbol() {
-      const { root, extra } = this.els();
-      const note = root && this.roots.includes(root.value) ? root.value : 'C';
-      const suffix = this.quality().extras[extra ? extra.value : ''];
+      const note = this.roots.includes(this.state.root) ? this.state.root : 'C';
+      const suffix = this.quality().extras[this.state.extra];
       return note + (suffix || '');
     },
     updateInput() {
       const { input } = Search.els();
       if (input) input.value = this.symbol();
     },
-    // Choosing is instant: every change shows the chord, no extra button.
+    // Choosing is instant: every change shows the chord behind the dialog.
     choose() {
       this.updateInput();
       Search.run(this.symbol());
@@ -1681,51 +1691,83 @@
       const quality = this.qualities.find(item =>
         Object.values(item.extras).includes(parsed.suffix));
       if (!quality) return;
-      const { root, quality: qualitySelect, extra } = this.els();
-      if (!root || !qualitySelect || !extra) return;
-      root.value = this.roots[parsed.root];
-      qualitySelect.value = quality.id;
-      const chosenExtra = Object.keys(quality.extras).find(key => quality.extras[key] === parsed.suffix) || '';
-      this.rebuildExtras(chosenExtra);
+      this.state.root = this.roots[parsed.root];
+      this.state.quality = quality.id;
+      this.state.extra = Object.keys(quality.extras).find(key => quality.extras[key] === parsed.suffix) || '';
     },
     applyLanguage() {
-      const { toggle, container, root, quality, extra } = this.els();
-      if (!container) return;
-      root.setAttribute('aria-label', tr('cfPickerNote'));
-      quality.setAttribute('aria-label', tr('cfPickerType'));
-      extra.setAttribute('aria-label', tr('cfPickerExtra'));
-      if (toggle) toggle.textContent = tr(container.hidden ? 'cfPickerOpen' : 'cfPickerClose');
-      const currentRoot = root.value || 'C';
-      const currentQuality = quality.value || 'major';
-      const currentExtra = extra.value;
-      this.setOptions(root, this.roots.map((note, pc) =>
-        [note, noteStyle() === 'letters' ? this.rootLabels[pc] : displayNote(pc)]), currentRoot);
-      this.setOptions(quality, this.qualities.map(item => [item.id, tr(item.label)]), currentQuality);
-      this.rebuildExtras(currentExtra);
+      const { toggle } = this.els();
+      if (toggle) toggle.textContent = tr('cfPickerOpen');
     },
-    toggle() {
-      const { toggle, container } = this.els();
-      if (!toggle || !container) return;
-      if (container.hidden) {
-        this.syncFromSymbol(parseChordSymbol(Search.els().input?.value));
-        container.hidden = false;
-      } else {
-        container.hidden = true;
-      }
-      toggle.setAttribute('aria-expanded', String(!container.hidden));
-      toggle.textContent = tr(container.hidden ? 'cfPickerOpen' : 'cfPickerClose');
+    // The chooser is an in-app dialog (like the rest of the app), not the
+    // phone's own dropdown: Note, Type and Extra as chips.
+    open() {
+      this.syncFromSymbol(parseChordSymbol(Search.els().input?.value));
+      const body = document.createElement('div');
+      const group = (labelKey) => {
+        const heading = document.createElement('p');
+        heading.className = 'cf-pick-heading';
+        heading.textContent = tr(labelKey);
+        const chips = document.createElement('div');
+        chips.className = 'label-editor-chips';
+        chips.setAttribute('role', 'group');
+        chips.setAttribute('aria-label', tr(labelKey));
+        body.append(heading, chips);
+        return chips;
+      };
+      const chip = (parent, text, pressed, onClick) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'label-editor-chip label-filter-chip';
+        button.textContent = text;
+        button.setAttribute('aria-pressed', String(pressed));
+        button.addEventListener('click', onClick);
+        parent.append(button);
+      };
+      const press = (parent, selected) => {
+        parent.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === selected)));
+      };
+      const rootChips = group('cfPickerNote');
+      const typeChips = group('cfPickerType');
+      const extraChips = group('cfPickerExtra');
+      const renderExtras = () => {
+        extraChips.replaceChildren();
+        this.extraChoices().forEach(([value, label]) => chip(extraChips, label, value === this.state.extra, (event) => {
+          this.state.extra = value;
+          press(extraChips, event.currentTarget);
+          this.choose();
+        }));
+      };
+      this.roots.forEach((note, pc) => chip(rootChips,
+        noteStyle() === 'letters' ? this.rootLabels[pc] : displayNote(pc), note === this.state.root, (event) => {
+          this.state.root = note;
+          press(rootChips, event.currentTarget);
+          this.choose();
+        }));
+      this.qualities.forEach(item => chip(typeChips, tr(item.label), item.id === this.state.quality, (event) => {
+        this.state.quality = item.id;
+        if (!this.extraChoices().some(([value]) => value === this.state.extra)) this.state.extra = '';
+        press(typeChips, event.currentTarget);
+        renderExtras();
+        this.choose();
+      }));
+      renderExtras();
+      const actions = document.createElement('div');
+      actions.className = 'modal-actions';
+      const done = document.createElement('button');
+      done.type = 'button';
+      done.className = 'btn-primary';
+      done.textContent = tr('doneBtn');
+      done.addEventListener('click', () => closeModal({ immediate: true }));
+      actions.append(done);
+      body.append(actions);
+      openModal(tr('cfPickerOpen'), body);
     },
     init() {
-      const { toggle, root, quality, extra } = this.els();
-      if (!toggle || !root || !quality || !extra) return;
+      const { toggle } = this.els();
+      if (!toggle) return;
       this.applyLanguage();
-      toggle.addEventListener('click', () => this.toggle());
-      root.addEventListener('change', () => this.choose());
-      quality.addEventListener('change', () => {
-        this.rebuildExtras(extra.value);
-        this.choose();
-      });
-      extra.addEventListener('change', () => this.choose());
+      toggle.addEventListener('click', () => this.open());
     },
   };
 

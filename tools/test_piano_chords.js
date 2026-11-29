@@ -97,11 +97,19 @@ check(CF.Search.results[0] && Array.isArray(CF.Search.results[0].values), 'guita
 // 7. Display SVG draws one highlighted rect per pressed key.
 CF.Prefs.instrument = 'piano'; CF.Prefs.pianoLabels = 'note';
 const svg = CF.Display.pianoSvg([0, 4, 7, 13]);
-const on = (svg.match(/class="cf-pd-(white|black) is-on"/g) || []).length;
-check(on === 4 && (svg.match(/<rect/g) || []).length === 24, 'display keyboard has 24 keys, 4 highlighted', `on=${on}`);
-check((svg.match(/cf-pd-label/g) || []).length === 4, 'display shows note names for pressed keys');
+const rects = (svg.match(/<rect/g) || []).length;
+const dots = (svg.match(/class="cf-pd-dot(-black)?"/g) || []).length;
+// Only the keys around the chord are drawn (C3 up to the white key after C#4 = 15 keys), 4 of them marked.
+check(dots === 4 && rects === 15, 'display keyboard shows the keys around the chord, 4 marked', `markers=${dots} keys=${rects}`);
+check((svg.match(/class="cf-pd-num(-black)?"/g) || []).length === 4, 'display shows note names for pressed keys');
+check(/cf-pd-dot-black/.test(svg) && /cf-pd-num-black/.test(svg), 'a pressed black key gets the inverted marker');
+// The window starts on a C and is at least one octave + 1 key wide, so the keys stay big.
+check((CF.Display.pianoSvg([4, 7, 11]).match(/<rect/g) || []).length === 13, 'Em-like chord shows C to C (8 white + 5 black keys)');
+check((CF.Display.pianoSvg([16, 19, 23]).match(/<rect/g) || []).length === 12, 'a chord in the upper octave starts at C4');
 CF.Prefs.pianoLabels = 'hide';
-check(!/cf-pd-label/.test(CF.Display.pianoSvg([0, 4, 7])), 'display hides names when marker is Hide');
+const hidden = CF.Display.pianoSvg([0, 4, 7]);
+check(!/cf-pd-num/.test(hidden), 'display hides names when marker is Hide');
+check((hidden.match(/class="cf-pd-pip"/g) || []).length === 3, 'hidden-name markers keep a small centre point');
 
 const popupPiano = ctx.ChordFinder.getPianoChordVoicings('C', 4);
 check(popupPiano.length === 3 && popupPiano.every(v => /cf-piano-diagram/.test(v.svg)), 'public piano popup API returns Display-style root + inversions');

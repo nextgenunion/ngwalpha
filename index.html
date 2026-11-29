@@ -769,29 +769,24 @@
       </div>
     </div>
     <form class="cf-search" id="cf-search-form" role="search" autocomplete="off">
-      <div class="cf-search-main">
-        <input id="cf-search-input" class="cf-search-input" type="text" inputmode="text" spellcheck="false" autocapitalize="off" placeholder="Search chord (e.g. Am7)">
+      <div class="search-bar cf-search-main">
         <button id="cf-search-submit" class="cf-search-submit" type="submit" aria-label="Search chord">
-          <svg data-icon="search" viewBox="0 0 24 24"></svg>
+          <svg class="search-icon" data-icon="search" viewBox="0 0 24 24" aria-hidden="true"></svg>
         </button>
+        <input id="cf-search-input" class="search-field cf-search-input" type="text" inputmode="text" enterkeyhint="search" spellcheck="false" autocapitalize="off" placeholder="Search chord (e.g. Am7)">
       </div>
-      <button id="cf-picker-toggle" class="cf-picker-toggle" type="button" aria-expanded="false" aria-controls="cf-picker">Choose chord ▾</button>
-      <div id="cf-picker" class="cf-picker" hidden>
-        <select id="cf-picker-root" aria-label="Note"></select>
-        <select id="cf-picker-quality" aria-label="Type"></select>
-        <select id="cf-picker-extra" aria-label="Extra"></select>
-      </div>
-      <div class="cf-search-nav" id="cf-search-nav" hidden>
-        <button id="cf-search-prev" type="button" class="cf-search-arrow" aria-label="Previous voicing">‹</button>
-        <span id="cf-search-count" class="cf-search-count" aria-live="polite"></span>
-        <button id="cf-search-next" type="button" class="cf-search-arrow" aria-label="Next voicing">›</button>
-      </div>
+      <button id="cf-picker-toggle" class="btn-secondary cf-picker-toggle" type="button" aria-haspopup="dialog">Choose chord</button>
       <div class="cf-search-status" id="cf-search-status" aria-live="polite"></div>
     </form>
     <div class="cf-board" id="cf-board"></div>
     <div class="cf-board cf-piano" id="cf-piano-board" hidden></div>
     <div class="cf-toolbar">
-      <button class="cf-clear" id="cf-clear-btn" type="button">Clear all</button>
+      <div class="cf-search-nav" id="cf-search-nav" hidden>
+        <button id="cf-search-prev" type="button" class="cf-search-arrow" aria-label="Previous voicing">‹</button>
+        <span id="cf-search-count" class="cf-search-count" aria-live="polite"></span>
+        <button id="cf-search-next" type="button" class="cf-search-arrow" aria-label="Next voicing">›</button>
+      </div>
+      <button class="btn-secondary" id="cf-clear-btn" type="button">Clear all</button>
     </div>
   </section>
 

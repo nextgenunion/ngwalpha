@@ -24,8 +24,13 @@ assert.match(src, /const TRANSITIONS = \['cut', 'fade', 'dip', 'blur'\]/);
 assert.match(src, /const DEFAULT_TRANSITION = 'fade'/);
 
 // Fade and Blur wait for the old slide to leave; Crossfade overlaps. Reduced motion still cuts.
-assert.match(src, /effectiveTransition\(\) !== 'fade'; \/\/ Fade and Blur/);
+assert.match(src, /const waits = effectiveTransition\(\) !== 'fade'/);
 assert.match(src, /effectiveTransition\(\) !== 'cut' && typeof Element\.prototype\.animate/);
+
+// The settings preview plays the chosen transition when its slide is switched, using the same animation code as the presentation.
+assert.match(src, /renderSlide\(true\)/);
+assert.match(src, /if \(animate && old && canAnimate\(\)\) \{\s*retire\(old\);\s*sample\.appendChild\(card\);\s*enterAnimation\(card\);/);
+assert.match(src, /if \(fade\) enterAnimation\(card\);/);
 
 // Every language names all four transitions and the speed control.
 const keys = ['presentationCut', 'presentationFade', 'presentationDip', 'presentationBlur', 'presentationTransitionSpeed'];

@@ -1141,7 +1141,7 @@ let dragStartY = 0;
 
 /* @extracted:ui.js:closeModal */
 
-/* @extracted:ui.js:bindModalShell *//* @extracted:ui.js:initViewportSync *//* @extracted:ui.js:focusModalInput *//* @extracted:ui.js:playlistNameForm */
+/* @extracted:ui.js:bindModalShell *//* @extracted:ui.js:modalBaseViewportHeight *//* @extracted:ui.js:anchorModalOverlay *//* @extracted:ui.js:initViewportSync *//* @extracted:ui.js:focusModalInput *//* @extracted:ui.js:playlistNameForm */
 
 /* @extracted:ui.js:promptCreatePlaylist */
 

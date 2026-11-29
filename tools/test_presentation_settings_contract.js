@@ -32,7 +32,7 @@ assert.doesNotMatch(pres, /presentation-advanced-nav-row/);
 assert.match(pres, /wrap\.append\(preview, dots\)/);
 assert.doesNotMatch(pres, /pres-preview-arrow/);
 assert.match(css, /\.pres-dot\[aria-current="true"\]::after/);
-assert.match(pres, /sample\.replaceChildren\(buildCard\(slide\)\)/);
+assert.match(pres, /sample\.replaceChildren\(card\)/);
 assert.doesNotMatch(pres, /presPreviewLabel/);
 assert.doesNotMatch(pres, /sb-pres-fs/);
 assert.match(pres, /titlePrefs\.presTitleSlide !== false/);
@@ -94,4 +94,7 @@ assert.equal(attributes.get('data-text-gradient'), false);
 assert.match(pres, /new ResizeObserver\(/);
 assert.match(pres, /setAttribute\('data-pending', ''\)/);
 assert.match(css, /\.seg-toggle\[data-pending\] \.seg-toggle-btn\[aria-pressed="true"\]/);
+// A custom colour is remembered: tapping the swatch again after a premade choice brings it back.
+assert.match(pres, /const LS_CUSTOM_COLOR = 'sb-pres-custom-'/);
+assert.match(pres, /Remembered but not in use: bring it back/);
 console.log('Presentation settings and paint preferences PASS');

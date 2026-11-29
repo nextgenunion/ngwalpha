@@ -53,23 +53,23 @@
 }
 .cf-key-label.cf-key-hint { font-weight: 600; opacity: .55; }
 
+/* Keys stay ivory / ebony in both themes (a piano has to read as a piano).
+   Pressed keys are marked the way the guitar marks a fret: a round accent
+   dot with the note name, on a lightly tinted key. */
 .cf-key-white {
   position: relative;
   flex: 1 1 0;
   min-width: 0;
   background: #fbfaf7;
-  border: 1px solid #c4bfc8;
-  border-radius: 0 0 7px 7px;
+  border: 1px solid color-mix(in srgb, var(--ink-soft) 55%, transparent);
+  border-radius: 0 0 6px 6px;
   color: #7d7884;
   box-shadow: none;
 }
 .cf-key-white + .cf-key-white { margin-left: -1px; }
 .cf-key-white.cf-on {
   z-index: 1;
-  background: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 70%, #000);
-  color: var(--paper);
-  box-shadow: none;
+  background: color-mix(in srgb, var(--accent) 16%, #fbfaf7);
 }
 
 .cf-key-black {
@@ -80,36 +80,77 @@
   height: 62%;
   padding-bottom: 7px;
   border: 0;
-  border-radius: 0 0 6px 6px;
+  border-radius: 0 0 5px 5px;
   background-color: #29262f;
   color: #cfcad4;
   box-shadow: none;
 }
-.cf-key-black .cf-key-label { font-size: clamp(.5rem, 1.4vw, .62rem); }
 .cf-key-black.cf-on {
-  background-color: color-mix(in srgb, var(--accent) 78%, #000);
-  color: #fff;
+  background-color: color-mix(in srgb, var(--accent) 38%, #29262f);
 }
+.cf-key-black .cf-key-label { font-size: clamp(.5rem, 1.4vw, .62rem); }
+
+/* The marker: same look as the fretboard dot. */
+.cf-key-dot {
+  --cf-key-dot: clamp(20px, 5.2vw, 28px);
+  position: relative;
+  z-index: 5;
+  width: var(--cf-key-dot);
+  height: var(--cf-key-dot);
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.72);
+  background: var(--accent);
+  color: var(--paper);
+  border: 2px solid color-mix(in srgb, var(--accent-strong) 42%, var(--accent));
+  box-shadow: 0 2px 7px color-mix(in srgb, var(--accent-strong) 22%, transparent);
+  font-size: clamp(0.58rem, 1.25vw, 0.72rem);
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  transition: transform var(--dur-fast) var(--press-ease-soft, ease), opacity var(--dur-fast) ease;
+  pointer-events: none;
+}
+html[data-theme="dark"] .cf-key-dot { color: var(--paper); }
+.cf-key.cf-on .cf-key-dot { opacity: 1; transform: scale(1); }
+.cf-key-dot.cf-dot-unlabeled::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--paper) 72%, transparent);
+}
+/* The octave hint sits where the marker would, so only one shows at a time. */
+.cf-key-hint { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; }
 .cf-key:active { transform: none; }
 @media (hover: hover) {
-  .cf-key-white:not(.cf-on):hover { background: color-mix(in srgb, var(--accent) 12%, #fbfaf7); }
+  .cf-key-white:not(.cf-on):hover { background: color-mix(in srgb, var(--accent) 10%, #fbfaf7); }
 }
 
 /* Display Mode keyboard (SVG). */
 .cf-display-stage.is-piano { width: min(100%, 760px); }
 .cf-piano-diagram { width: min(100%, 760px); }
-.cf-pd-white { fill: #fbfaf7; stroke: #c4bfc8; stroke-width: 2; }
-.cf-pd-white.is-on { fill: var(--accent); stroke: color-mix(in srgb, var(--accent) 70%, #000); }
-.cf-pd-black { fill: #29262f; stroke: #29262f; stroke-width: 2; }
-.cf-pd-black.is-on { fill: color-mix(in srgb, var(--accent) 78%, #000); }
-.cf-pd-label {
+/* Keys keep fixed ivory / ebony colours so the keyboard reads as a piano in
+   both themes. Pressed notes are round markers, like the guitar diagram's
+   finger dots: dark with a white name on white keys, white with a dark name
+   on black keys. */
+.cf-pd-white { fill: #fff; stroke: #6b6773; stroke-width: 2; }
+.cf-pd-black { fill: #22202b; stroke: #22202b; stroke-width: 2; }
+.cf-pd-dot { fill: #22202b; }
+.cf-pd-dot-black { fill: #fff; stroke: #22202b; stroke-width: 2; }
+.cf-pd-num,
+.cf-pd-num-black {
   font-family: var(--font-body);
-  font-size: 17px;
   font-weight: 750;
   letter-spacing: -.02em;
 }
-.cf-pd-label.is-white { fill: var(--paper); }
-.cf-pd-label.is-black { fill: #fff; }
+.cf-pd-num { fill: #fff; }
+.cf-pd-num-black { fill: #22202b; }
+.cf-pd-pip { fill: #fff; opacity: .75; }
+.cf-pd-pip-black { fill: #22202b; opacity: .75; }
 
 /* ==========================================================
    Song chord popup instrument switch

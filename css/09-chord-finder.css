@@ -58,9 +58,9 @@
   width: 100%;
   height: 100%;
   display: grid;
-  place-items: center start;
+  place-items: center;
   border: 0;
-  padding: 0 5px 0 0;
+  padding: 0;
   background: transparent;
   color: var(--ink-soft);
   font: inherit;
@@ -250,25 +250,15 @@ html[data-theme="dark"] .cf-dot { color: var(--paper); }
 }
 
 .cf-toolbar {
+  /* Under the fret numbers: the alternative-chord switcher (when there is
+     more than one voicing), then Clear all, both centred. */
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
+  justify-content: center;
+  gap: 10px;
   margin-top: 10px;
 }
-.cf-clear {
-  border: 0;
-  padding: 6px 2px;
-  background: transparent;
-  color: var(--ink-faint);
-  font: inherit;
-  font-size: .84rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: color var(--dur-fast);
-}
-.cf-clear:hover { color: var(--accent-strong); }
-.cf-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* The identified chord now lives BELOW the fretboard. Its minimum height is
    stable, so changing from hint → chord → alternatives never kicks the neck

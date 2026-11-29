@@ -31,11 +31,18 @@ for (const quality of picker.qualities) {
   }
 }
 const html = read('index.html');
-for (const id of ['cf-picker-toggle', 'cf-picker', 'cf-picker-root', 'cf-picker-quality', 'cf-picker-extra']) {
-  assert(html.includes(`id="${id}"`), `missing ${id}`);
+assert(html.includes('id="cf-picker-toggle"'), 'missing the Choose chord button');
+// The chooser is an in-app dialog now: no native <select> dropdowns remain on the page.
+for (const id of ['cf-picker', 'cf-picker-root', 'cf-picker-quality', 'cf-picker-extra']) {
+  assert(!html.includes(`id="${id}"`), `native select ${id} should be gone`);
 }
+// The alternative-chord switcher sits in the toolbar under the fret numbers, before Clear all.
+const bar = html.slice(html.indexOf('<div class="cf-toolbar">'));
+assert(bar.indexOf('id="cf-search-nav"') > 0 && bar.indexOf('id="cf-search-nav"') < bar.indexOf('id="cf-clear-btn"'), 'switcher is between the fret numbers and Clear all');
+assert(/class="btn-secondary"[^>]*id="cf-clear-btn"|id="cf-clear-btn"[^>]*class="btn-secondary"/.test(html) || html.includes('class="btn-secondary" id="cf-clear-btn"'), 'Clear all uses the app secondary button');
+assert(read('js/chord-finder.js').includes('openModal(tr(\'cfPickerOpen\'), body)'), 'chooser opens the app dialog');
 const langKeys = [
-  'cfPickerOpen', 'cfPickerClose', 'cfPickerNote', 'cfPickerType', 'cfPickerExtra',
+  'cfPickerOpen', 'cfPickerNote', 'cfPickerType', 'cfPickerExtra',
   'cfPickerNone', 'cfPickerMajor', 'cfPickerMinor', 'cfPickerSus2',
   'cfPickerSus4', 'cfPickerDim', 'cfPickerAug', 'cfPickerPower',
 ];
