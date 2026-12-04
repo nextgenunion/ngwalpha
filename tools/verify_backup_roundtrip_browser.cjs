@@ -51,11 +51,13 @@ let browser;
   assert.equal(playlists.byId.pl_proof.songs[1].songId, 'u_backup_proof');
   console.log('PASS actual exports contain custom song content, stable IDs and playlist references');
   const target = await fresh();
+  target.page.once('dialog', dialog => dialog.accept());
   await target.page.evaluate(async playlists => {
     await importPlaylistsFromFile({ text: async () => JSON.stringify(playlists) });
   }, playlists);
   assert.equal(await target.page.evaluate(() => !!findSongByRef('user', 'u_backup_proof')), false);
   console.log('CONFIRMED playlist export alone does not contain or restore custom song content');
+  target.page.once('dialog', dialog => dialog.accept());
   await target.page.evaluate(async songs => {
     await importUserSongsFromFile({ text: async () => JSON.stringify(songs) });
   }, songs);

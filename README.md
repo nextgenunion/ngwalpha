@@ -5,7 +5,15 @@
 > `beta.1` / `beta.2` / `beta.00000` counter. See "Versioning scheme" below
 > for the full policy. This is not optional and not a "just this once."
 
-# Next Gen Worship — Worship Song App (v5.1.1-alpha)
+# Next Gen Worship — Worship Song App (v5.1.27-alpha)
+
+## 5.1.27-alpha
+
+- Load the five official songbooks from bundles and mount a window of songs in large lists.
+- Make playlist edits and imports safer and preserve links when editing a song.
+- Scope offline caches to the installation path and wait for existing windows to close before updating.
+- Run `python3 tools/build_song_bundles.py` and `node tools/build_offline_assets.cjs` before publishing changes to songs. Use `python3 tools/package_web.py NGWorship-web.zip` for a compact static-host archive.
+
 
 An offline-first worship songbook PWA. Static HTML/CSS/JS, no build step, no
 backend — built to run on GitHub Pages and install like a native app.

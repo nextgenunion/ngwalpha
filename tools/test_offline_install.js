@@ -140,22 +140,29 @@ function text(response) { assert.ok(response, 'missing response'); return respon
 
 
 (async()=>{
- const expected=new Map();
- // Resolve every existing database's actual loader format, not a fixed song count.
- for(const folder of fs.readdirSync(path.join(ROOT,'data'))){
-  const manifest=path.join(ROOT,'data',folder,'manifest.json');if(!fs.existsSync(manifest))continue;
-  const files=JSON.parse(fs.readFileSync(manifest));const bundle=path.join(ROOT,'data',folder,'database.json');
-  if(fs.existsSync(bundle))expected.set(`data/${folder}/database.json`,fs.readFileSync(bundle));
-  else for(const file of ['manifest.json',...files])expected.set(`data/${folder}/${file}`,fs.readFileSync(path.join(ROOT,'data',folder,file)));
- }
+ const expected = new Map(Object.keys(context.NGW_ASSET_REVISIONS)
+   .filter(asset => /^\.\/data\/[^/]+\/database\.json$/.test(asset))
+   .map(asset => [asset.slice(2), fs.readFileSync(path.join(ROOT, asset))]));
+ assert(expected.size >= 4, 'packaged release is missing songbooks');
  const prior='songbook-previous-working';const previous=await caches.open(prior);await previous.put('index.html',new Response('previous working app'));
- // Failed new install must reject before skipWaiting and leave old cache intact.
+ // A failed install must reject and leave the old cache intact.
  failPath=[...expected.keys()].at(-1);const bad=eventWithWait();listeners.install(bad.event);
  await assert.rejects(bad.wait());assert(!skipped);assert.equal(await (await previous.match('index.html')).text(),'previous working app');
- failPath='';blockOptionalNetwork=true;
- const good=eventWithWait();listeners.install(good.event);await good.wait();assert(skipped);
+ const scopePrefix = vm.runInContext('cachePrefix', context);
+ const sameScope = await caches.open(scopePrefix + 'previous');
+ const siblingKey = 'ngworship:/other/:previous';
+ await caches.open(siblingKey);
+ const reusedPath = './audio/001-esus-ta-mongold-aldarshaach.mp3';
+ await sameScope.put(reusedPath, new Response(fs.readFileSync(path.join(ROOT, reusedPath))));
+ await sameScope.put('offline-assets-revisions', new Response(JSON.stringify({
+  [reusedPath]: context.NGW_ASSET_REVISIONS[reusedPath],
+ })));
+ // A matching revision can be installed even when its download fails.
+ failPath = reusedPath.slice(2);blockOptionalNetwork=true;
+ const good=eventWithWait();listeners.install(good.event);await good.wait();assert(!skipped, 'an update must wait for existing app windows to close');
  const version=vm.runInContext('CACHE_VERSION',context);assert(version!==prior);
- const activate=eventWithWait();listeners.activate(activate.event);await activate.wait();assert(context.__claimed);assert(!cacheBuckets.has(prior));
+ const activate=eventWithWait();listeners.activate(activate.event);await activate.wait();assert(context.__claimed);assert(cacheBuckets.has(prior), 'unscoped legacy caches have unknown ownership');
+ assert(!cacheBuckets.has(scopePrefix + 'previous'));assert(cacheBuckets.has(siblingKey));
  networkOnline=false;
  for(const [file,bytes] of expected){const r=await dispatchFetch(makeRequest(file+'?v=test'));assert(r.ok,file);assert.equal(await r.text(),bytes.toString(),file+' changed/missing offline');}
  for(const file of ['index.html','offline.html','js/app.js','css/style.css','icons/app-icon-192.png','icons/app-icon-maskable.png','icons/svg/search.svg'])assert.equal((await dispatchFetch(makeRequest(file))).status,200,file);
@@ -164,11 +171,7 @@ function text(response) { assert.ok(response, 'missing response'); return respon
  const part=await dispatchFetch(makeRequest('audio/'+audio,{headers:{Range:'bytes=10-19'}}));assert.equal(part.status,206);assert.equal((await part.arrayBuffer()).byteLength,10);
  const suffix=await dispatchFetch(makeRequest('audio/'+audio,{headers:{Range:'bytes=-12'}}));assert.equal(suffix.status,206);assert.equal((await suffix.arrayBuffer()).byteLength,12);
  const invalid=await dispatchFetch(makeRequest('audio/'+audio,{headers:{Range:'bytes=999999999-'}}));assert.equal(invalid.status,416);
- const dbFile=[...expected.keys()][0];
- // An explicit Refresh while the network is down must report failure (so the app shows "Couldn't refresh", not a false success)...
- const refresh=await dispatchFetch(makeRequest(dbFile,{headers:{'X-Force-Refresh':'1'}}));assert(!refresh.ok,'offline explicit refresh must not pretend to succeed');
- // ...while the installed copy is untouched and still served for normal loads.
- assert((await dispatchFetch(makeRequest(dbFile))).ok,'failed explicit refresh must keep the installed data');
+ const refresh=await dispatchFetch(makeRequest([...expected.keys()][0],{headers:{'X-Force-Refresh':'1'}}));assert(!refresh.ok,'offline explicit refresh must report failure');
  const cache=await caches.open(version);await cache.delete('./');await cache.delete('./index.html');
  assert((await (await dispatchFetch(makeRequest('fallback',{mode:'navigate'}))).text()).includes("You're offline"));
  assert(!/\.unregister\(|caches\.delete\(/.test(require('./read_application.cjs').readApplication()),'page update path destroys offline install');

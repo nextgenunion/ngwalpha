@@ -22,3 +22,10 @@ html:not([data-note-names="letters"]) .cf-key-dot { font-size: clamp(.43rem, .9v
 }
 
 .label-editor-chips-wrap:has(.label-editor-chips:empty) { display: none; }
+
+.windowed-list { --window-row: 72px; overflow-anchor: none; }
+.windowed-list[data-view="compact"] { --window-row: 52px; }
+.windowed-list[data-view="tiles"] { --window-row: 64px; }
+.windowed-list > li[data-song-index] { height: var(--window-row); min-width: 0; }
+.windowed-list > li[data-song-index] > button { max-height: 100%; overflow: hidden; margin: 0; }
+.windowed-list:not([data-view="tiles"]) > li[data-song-index] > button { height: calc(100% - 5px); }

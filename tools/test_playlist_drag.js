@@ -5,9 +5,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-const ui = fs.readFileSync(path.resolve(__dirname, '../js/ui.js'), 'utf8');
-const a = ui.indexOf('/* @begin:onPlaylistDragStart */');
-const b = ui.indexOf('/* @end:commitPlaylistOrderFromDom */');
+const ui = fs.readFileSync(path.resolve(__dirname, '../js/playlists-ui.js'), 'utf8');
+const a = ui.indexOf('function onPlaylistDragStart(');
+const b = ui.indexOf('function promptCreatePlaylist(');
 assert.ok(a > 0 && b > a, 'drag code found');
 const code = ui.slice(a, b);
 
@@ -47,6 +47,7 @@ function makeEnv(count) {
     requestAnimationFrame: (f) => rafQueue.push(f),
     state: { activePlaylistId: 'p' }, getPlaylist: () => playlist,
     persistPlaylists: () => { calls.persist++; },
+    songRefKey: (sourceKey, songId) => sourceKey + ":" + songId,
     renderPlaylistView: () => { calls.render++; },
     out: null,
   });

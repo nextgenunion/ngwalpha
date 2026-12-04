@@ -172,7 +172,7 @@ html[data-hide-section-labels="true"] .lyric-section-label {
   font-family: var(--font-mono);
   font-size: var(--chord-size);
   font-weight: 600;
-  color: var(--paper);
+  color: #0A101C;
   background: var(--accent);
   border-radius: 5px;
   /* Vertical padding trimmed to a hair (was 1px) — a little less chip

@@ -143,7 +143,7 @@ function text(response) { assert.ok(response, 'missing response'); return respon
   const ins = eventWithWait();
   listeners.install(ins.event);
   await ins.wait();
-  const version = context.SONGBOOK_CACHE_VERSION;
+  const version = vm.runInContext('CACHE_VERSION', context);
   assert.ok(cacheBuckets.has(version), 'Versioned atomic cache missing after install');
 
   const act = eventWithWait();

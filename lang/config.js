@@ -6,3 +6,8 @@ window.SONGBOOK_DEFAULT_LANG = "mn";
 // here just falls in after these, alphabetically by its own key — so a new
 // language file works with zero edits here, this is just for nicer ordering.
 window.SONGBOOK_LANG_ORDER = ["mn", "en", "kr", "mn2"];
+
+window.SONGBOOK_DICTIONARIES = {
+  mn: ['Монгол', 'lang/mn.js'], en: ['English', 'lang/eng.js'],
+  kr: ['한국어', 'lang/kr.js'], mn2: ['ᠮᠣᠩᠭᠣᠯ', 'lang/mn2.js']
+};

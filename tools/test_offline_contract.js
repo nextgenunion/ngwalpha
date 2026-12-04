@@ -11,9 +11,11 @@ const app = require('./read_application.cjs').readApplication();
 const html = read('index.html');
 const offline = read('offline.html');
 
-const m = sw.match(/const\s+REQUIRED_OFFLINE\s*=\s*\[([\s\S]*?)\n\];/);
-assert.ok(m, 'REQUIRED_OFFLINE array missing');
-const required = new Set(Array.from(m[1].matchAll(/^\s*['"]([^'"]+)['"],?/gm), x => x[1].replace(/^\.\//,'')));
+const vm = require('node:vm');
+const worker = { self: {} };
+vm.runInNewContext(read('offline-assets.js'), worker);
+const required = new Set(Object.keys(worker.self.NGW_ASSET_REVISIONS).map(name => name.slice(2)));
+require('node:child_process').execFileSync(process.execPath, [path.join(ROOT, 'tools/build_offline_assets.cjs'), '--check']);
 
 // Every local JS/CSS/manifest dependency in index is installed atomically.
 for (const hit of html.matchAll(/<(?:script|link)\b[^>]*(?:src|href)=["']([^"']+)["']/gi)) {
@@ -36,6 +38,7 @@ for (const db of [
   'data/hymn/database.json',
   'data/mongolian/database.json',
   'data/mongolian2/database.json',
+  'data/ko/database.json',
 ]) {
   assert.ok(required.has(db), `database snapshot missing from atomic cache: ${db}`);
   assert.ok(fs.existsSync(path.join(ROOT,db)), `database snapshot file missing: ${db}`);
@@ -46,13 +49,13 @@ assert.ok(required.has('data/sheet-music/assets/sda/h108-amazing-grace.svg'), 'S
 assert.ok(required.has('offline.html'), 'offline.html missing from atomic cache');
 assert.ok(!/persistResponseForOffline/.test(app), 'page-side Cache Storage bridge should be removed');
 assert.ok(!/SONGDATA_CACHE|SHEET_MUSIC_ASSET_CACHE|BEST_EFFORT_ASSETS/.test(sw), 'old multi-cache strategy still present');
-assert.ok(/cache\.addAll\(REQUIRED_OFFLINE(?:\.map\(freshRequest\))?\)/.test(sw), 'required assets are not installed atomically');
+assert.ok(/cache\.addAll\(pending\)/.test(sw), 'required assets are not installed atomically');
 assert.ok(!/\.catch\(\(\)\s*=>\s*\{?\s*\}?\)/.test(sw), 'install failures must not be swallowed');
 assert.ok(!/<(?:script|link|img)\b[^>]*(?:src|href)=["'](?:https?:|\/|\.\/)/i.test(offline), 'offline.html must be self-contained');
 // Self-repair and never-reject hardening (v5.0.46)
 {
   const installBlock = sw.slice(sw.indexOf("addEventListener('install'"), sw.indexOf("addEventListener('activate'"));
-  assert.ok(/await precacheAll\(\)/.test(installBlock) && !/\bcatch\s*[({]|\.catch\(/.test(installBlock), 'install must await the full precache with no catch');
+  assert.ok(/event\.waitUntil\(precacheAll\(\)\)/.test(installBlock) && !/\bcatch\s*[({]|\.catch\(/.test(installBlock), 'install must await the full precache with no catch');
   assert.ok(/function repairCache\(\)/.test(sw) && /event\.waitUntil\(repair\)/.test(sw), 'a missing cache must be rebuilt');
   assert.ok(/async function installedNavigation\(event\)/.test(sw) && /LAST_RESORT_HTML/.test(sw), 'navigation must always answer, never reject');
   assert.ok(/installedNavigation\(event\)/.test(sw.slice(sw.indexOf("addEventListener('fetch'"))), 'fetch handler must pass the event to the navigation handler');
@@ -64,4 +67,4 @@ assert.ok(!/<(?:script|link|img)\b[^>]*(?:src|href)=["'](?:https?:|\/|\.\/)/i.te
   assert.ok(manifest.start_url === './' && manifest.scope === './', 'start_url and scope must stay folder-relative');
 }
 
-console.log(`Simple offline contract passed: ${required.size} atomic assets, ${icons.size} runtime icons, 4 database snapshots, Sheet Music, and self-contained fallback.`);
+console.log(`Simple offline contract passed: ${required.size} atomic assets, ${icons.size} runtime icons, 5 database snapshots, Sheet Music, and self-contained fallback.`);

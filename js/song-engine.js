@@ -1,10 +1,6 @@
 // NGWorship — Lyric syntax, search/sorting, transposition and lyric rendering.
 // Classic deferred script; functions share app.js state and existing helpers.
 // Definitions only: app.js keeps initialization order and event registration.
-// @begin/@end comments let source-based tests read the current implementations.
-
-/* @begin:splitLyricSectionLabel */
-
 
 // Parse the app's explicit section-label syntax once so Search and the
 // Song Rendering Engine agree on what is structural metadata. Any text
@@ -23,10 +19,6 @@ function splitLyricSectionLabel(rawLine) {
     content: match[2].replace(/^\s+/, ''),
   };
 }
-/* @end:splitLyricSectionLabel */
-
-/* @begin:stripSongFormattingForSearch */
-
 
 // Search indexes sung text, not rendering instructions. Chord tags and
 // explicit section labels are structural metadata, so remove them while
@@ -38,10 +30,6 @@ function stripSongFormattingForSearch(lyricsArr) {
     return lyricLine.replace(/\[[^\]]+\]/g, '');
   }).join(' \n ');
 }
-/* @end:stripSongFormattingForSearch */
-
-/* @begin:normalizeSearchText */
-
 
 // Normalises only the things that should be invisible to a person while
 // searching: Unicode composition, case, and repeated whitespace. We do NOT
@@ -54,9 +42,7 @@ function normalizeSearchText(value) {
     .replace(/\s+/g, ' ')
     .trim();
 }
-/* @end:normalizeSearchText */
 
-/* @begin:compileSearchQuery */
 function compileSearchQuery(q) {
   const query = normalizeSearchText(q);
   return {
@@ -64,9 +50,7 @@ function compileSearchQuery(q) {
     words: query ? query.split(' ').filter(Boolean) : [],
   };
 }
-/* @end:compileSearchQuery */
 
-/* @begin:getSearchCache */
 function getSearchCache(song) {
   let cached = songSearchCache.get(song);
   if (!cached) {
@@ -96,21 +80,20 @@ function getSearchCache(song) {
   }
   return cached;
 }
-/* @end:getSearchCache */
-
-/* @begin:getSearchLabelData */
-
 
 // Search both the stored label value and the text the person actually sees.
 // Preset labels use stable English keys internally (e.g. "christmas"), but
 // a Mongolian/Korean UI should still find that label when the translated
 // visible name is typed into Search. Custom labels naturally resolve to
 // themselves through labelDisplayText().
+const noSearchLabels = { labels: [], haystack: '' };
 function getSearchLabelData(sourceKey, song) {
+  const songLabels = effectiveLabels(sourceKey, song.id, song);
+  if (!songLabels.length) return noSearchLabels;
   const values = [];
   const seen = new Set();
 
-  effectiveLabels(sourceKey, song.id, song).forEach(label => {
+  songLabels.forEach(label => {
     [label, labelDisplayText(label)].forEach(value => {
       const normalized = normalizeSearchText(value);
       if (normalized && !seen.has(normalized)) {
@@ -125,10 +108,6 @@ function getSearchLabelData(sourceKey, song) {
     haystack: values.join(' \n '),
   };
 }
-/* @end:getSearchLabelData */
-
-/* @begin:evaluateSongSearch */
-
 
 // Evaluate matching and relevance together. This is deliberately a pure
 // consolidation of the previous matchesQuery() + relevanceRank() rules:
@@ -180,25 +159,17 @@ function evaluateSongSearch(song, compiled, sourceKey = state.activeDbSource) {
   // remains a valid lowest-priority discovery result.
   return { matches: true, rank: 15 };
 }
-/* @end:evaluateSongSearch */
-
-/* @begin:matchesQuery */
-
 
 // Compatibility wrappers. Main list/search paths below use the compiled,
 // single-pass filterAndSortSongs() path instead of calling these per song.
 function matchesQuery(song, q, sourceKey = state.activeDbSource) {
   return evaluateSongSearch(song, compileSearchQuery(q), sourceKey).matches;
 }
-/* @end:matchesQuery */
 
-/* @begin:relevanceRank */
 function relevanceRank(song, q, sourceKey = state.activeDbSource) {
   return evaluateSongSearch(song, compileSearchQuery(q), sourceKey).rank;
 }
-/* @end:relevanceRank */
 
-/* @begin:scheduleSearchCacheWarmup */
 function scheduleSearchCacheWarmup(sourceKey = state.activeDbSource) {
   const source = state.sources[sourceKey];
   if (!source || !source.loaded || !Array.isArray(source.songs) || !source.songs.length) return;
@@ -230,10 +201,6 @@ function scheduleSearchCacheWarmup(sourceKey = state.activeDbSource) {
 
   schedule(work);
 }
-/* @end:scheduleSearchCacheWarmup */
-
-/* @begin:titleScriptRank */
-
 
 // Alphabetical sort's script grouping: Cyrillic titles first, then titles
 // starting with any other letter (Latin, Mongolian traditional script,
@@ -251,10 +218,6 @@ function titleScriptRank(title) {
   if (/\p{L}/u.test(ch)) return 1;
   return 2; // digits, #, punctuation, anything not a letter
 }
-/* @end:titleScriptRank */
-
-/* @begin:sortSongs */
-
 
 // sourceKey (optional) lets this fall back to alphabetical even if
 // state.sortBy is still 'num' from a previous source that had numbers —
@@ -303,10 +266,6 @@ function sortSongs(list, q, sourceKey = state.activeDbSource, precomputedRanks =
 
   return arr;
 }
-/* @end:sortSongs */
-
-/* @begin:filterAndSortSongs */
-
 
 // Compile the query once, then evaluate each song once for BOTH matching and
 // rank. Previously the main list filtered with matchesQuery() and then the
@@ -327,18 +286,14 @@ function filterAndSortSongs(list, q, sourceKey = state.activeDbSource, extraFilt
 
   return sortSongs(matches, compiled.query, sourceKey, ranks);
 }
-/* @end:filterAndSortSongs */
 
-/* @begin:highlight */
 function highlight(text, q) {
   if (!q) return escapeHtml(text);
   const idx = text.toLowerCase().indexOf(q);
   if (idx === -1) return escapeHtml(text);
   return escapeHtml(text.slice(0, idx)) + '<mark>' + escapeHtml(text.slice(idx, idx + q.length)) + '</mark>' + escapeHtml(text.slice(idx + q.length));
 }
-/* @end:highlight */
 
-/* @begin:transposeChord */
 function transposeChord(chord, steps) {
   if (!chord || !steps) return chord;
   // Split root (+ optional accidental) from the rest (quality/extensions), and handle slash bass.
@@ -346,9 +301,7 @@ function transposeChord(chord, steps) {
   const transposedParts = parts.map(part => transposeSingle(part, steps));
   return transposedParts.join('/');
 }
-/* @end:transposeChord */
 
-/* @begin:transposeSingle */
 function transposeSingle(token, steps) {
   // Leading/trailing whitespace inside a bracket — "[ Cm ]" instead of
   // "[Cm]" — is harmless to render but broke transposition entirely: the
@@ -367,9 +320,7 @@ function transposeSingle(token, steps) {
   const table = useFlats ? CHROMATIC_FLAT : CHROMATIC_SHARP;
   return lead + table[newIdx] + rest + trail;
 }
-/* @end:transposeSingle */
 
-/* @begin:encodeLyricMarkdown */
 function encodeLyricMarkdown(line) {
   const chordStarPlaceholder = '\uE10F';
   let protectedLine = line.replace(/\[[^\]]*\]/g, chord =>
@@ -381,9 +332,7 @@ function encodeLyricMarkdown(line) {
     .replace(/\*([^*\n]+?)\*/g, `${LYRIC_MD_ITALIC}$1${LYRIC_MD_ITALIC}`);
   return protectedLine.replaceAll(chordStarPlaceholder, '*');
 }
-/* @end:encodeLyricMarkdown */
 
-/* @begin:appendFormattedLyricText */
 function appendFormattedLyricText(parent, text, markdownState) {
   if (!text) return;
   let buffer = '';
@@ -407,9 +356,7 @@ function appendFormattedLyricText(parent, text, markdownState) {
   }
   flush();
 }
-/* @end:appendFormattedLyricText */
 
-/* @begin:renderLyrics */
 function renderLyrics(opts = {}) {
   const {
     animateChords = false,
@@ -664,10 +611,6 @@ function renderLyrics(opts = {}) {
   // visual: never changes the text, the layout or where lines wrap.
   if (window.ChordOverhang) window.ChordOverhang.register(container);
 }
-/* @end:renderLyrics */
-
-/* @begin:lyricsFragmentToPlainText */
-
 
 // ---------------------------------------------------------
 // Copy = lyrics only.
@@ -722,5 +665,4 @@ function lyricsFragmentToPlainText(root) {
   if (!out.length) return (root.textContent || '').replace(/\u00A0/g, ' ').trim();
   return out.join('\n');
 }
-/* @end:lyricsFragmentToPlainText */
 

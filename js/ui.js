@@ -3,7 +3,6 @@
 // Definitions only: app.js keeps initialization order and event registration.
 // @begin/@end comments let source-based tests read the current implementations.
 
-/* @begin:loadIconFile */
 function loadIconFile(path) {
   if (!iconFileCache.has(path)) {
     iconFileCache.set(path, fetch(path).then((res) => {
@@ -13,9 +12,7 @@ function loadIconFile(path) {
   }
   return iconFileCache.get(path);
 }
-/* @end:loadIconFile */
 
-/* @begin:injectIcon */
 async function injectIcon(el) {
   const name = el.dataset.icon;
   const path = ICON_FILES[name];
@@ -36,15 +33,11 @@ async function injectIcon(el) {
     console.warn(`Songbook: could not load icon "${name}" from ${path} —`, err);
   }
 }
-/* @end:injectIcon */
 
-/* @begin:initIcons */
 function initIcons(root = document) {
   return Promise.all(Array.from(root.querySelectorAll('[data-icon]')).map(injectIcon));
 }
-/* @end:initIcons */
 
-/* @begin:renderSocialLinks */
 function renderSocialLinks() {
   const el = document.getElementById('about-social');
   if (!el) return;
@@ -55,10 +48,6 @@ function renderSocialLinks() {
     .join('');
   initIcons(el);
 }
-/* @end:renderSocialLinks */
-
-/* @begin:renderCredits */
-
 
 // Credits list on the About page — who's behind the app. Config-driven
 // (see config.js's `creditsEnabled`/`credits`) so showing/hiding it, or
@@ -87,10 +76,6 @@ function renderCredits() {
       <span class="about-credits-name">${escapeHtml(c.name || '')}</span>
     </li>`).join('');
 }
-/* @end:renderCredits */
-
-/* @begin:updateDbRowSub */
-
 
 // Keeps the Settings → Song database row's subtitle showing the *current*
 // database's name (rather than a static instructional line) so the active
@@ -108,9 +93,7 @@ function updateDbRowSub() {
     quickBtn.title = `${action}: ${label}`;
   }
 }
-/* @end:updateDbRowSub */
 
-/* @begin:scheduleSongbookRender */
 function scheduleSongbookRender() {
   const list = document.getElementById('song-list');
   if (list) list.dataset.renderSelection = '__stale__';
@@ -120,9 +103,7 @@ function scheduleSongbookRender() {
     if (state.currentPage === 'songs') renderSongList();
   });
 }
-/* @end:scheduleSongbookRender */
 
-/* @begin:appendSongbookLoadErrors */
 function appendSongbookLoadErrors(list, source) {
   (source.failedSources || []).forEach(key => {
     const li = document.createElement('li');
@@ -131,11 +112,8 @@ function appendSongbookLoadErrors(list, source) {
     list.appendChild(li);
   });
 }
-/* @end:appendSongbookLoadErrors */
 
-/* @begin:setSongSyncProgress */
-function setSongSyncProgress(sourceKey, completed, total, { indeterminate = false } = {}) {
-  if (sourceKey !== state.activeDbSource) return;
+function showSongLoadingProgress() {
   const track = document.getElementById('song-sync-progress');
   const bar = document.getElementById('song-sync-progress-bar');
   if (!track || !bar) return;
@@ -143,16 +121,9 @@ function setSongSyncProgress(sourceKey, completed, total, { indeterminate = fals
     clearTimeout(songSyncFadeTimer);
     songSyncFadeTimer = null;
   }
-  track.classList.add('is-active');
-  track.classList.toggle('is-indeterminate', indeterminate);
-  if (!indeterminate) {
-    const ratio = total > 0 ? Math.max(0, Math.min(1, completed / total)) : 0;
-    bar.style.transform = `scaleX(${ratio})`;
-  }
+  track.classList.add('is-active', 'is-indeterminate');
 }
-/* @end:setSongSyncProgress */
 
-/* @begin:finishSongSyncProgress */
 function finishSongSyncProgress(sourceKey) {
   if (sourceKey !== state.activeDbSource) return;
   const track = document.getElementById('song-sync-progress');
@@ -168,9 +139,7 @@ function finishSongSyncProgress(sourceKey) {
     }, 300);
   }, 150);
 }
-/* @end:finishSongSyncProgress */
 
-/* @begin:resetSongSyncProgress */
 function resetSongSyncProgress(sourceKey) {
   if (sourceKey !== state.activeDbSource) return;
   const track = document.getElementById('song-sync-progress');
@@ -181,9 +150,7 @@ function resetSongSyncProgress(sourceKey) {
   track.classList.remove('is-active', 'is-indeterminate');
   bar.style.transform = 'scaleX(0)';
 }
-/* @end:resetSongSyncProgress */
 
-/* @begin:bindTrashPage */
  // id of the row whose "…" menu is currently open, if any
 
 function bindTrashPage() {
@@ -217,9 +184,7 @@ function bindTrashPage() {
   // same pattern as closeSongViewMenu()/closePlaylistMenu() above.
   document.addEventListener('click', () => closeTrashRowMenu());
 }
-/* @end:bindTrashPage */
 
-/* @begin:renderTrashList */
 function renderTrashList(opts = {}) {
   const { animate = false } = opts;
   const listEl = document.getElementById('trash-list');
@@ -242,16 +207,12 @@ function renderTrashList(opts = {}) {
 
   updateTrashSelectionUI();
 }
-/* @end:renderTrashList */
 
-/* @begin:daysRemaining */
 function daysRemaining(deletedAt) {
   const msLeft = (deletedAt + TRASH_RETENTION_MS) - Date.now();
   return Math.max(0, Math.ceil(msLeft / (24 * 60 * 60 * 1000)));
 }
-/* @end:daysRemaining */
 
-/* @begin:buildTrashRow */
 function buildTrashRow(song) {
   const li = document.createElement('li');
   li.dataset.trashId = song.id;
@@ -284,27 +245,19 @@ function buildTrashRow(song) {
   row.setAttribute('aria-pressed', String(trashSelectedIds.has(song.id)));
   return li;
 }
-/* @end:buildTrashRow */
 
-/* @begin:toggleTrashSelected */
 function toggleTrashSelected(id) {
   if (trashSelectedIds.has(id)) trashSelectedIds.delete(id);
   else trashSelectedIds.add(id);
   updateTrashSelectionUI();
 }
-/* @end:toggleTrashSelected */
 
-/* @begin:toggleTrashSelectAll */
 function toggleTrashSelectAll() {
   const allIds = state.trashSongs.map(s => s.id);
   const allSelected = allIds.length > 0 && allIds.every(id => trashSelectedIds.has(id));
   trashSelectedIds = allSelected ? new Set() : new Set(allIds);
   updateTrashSelectionUI();
 }
-/* @end:toggleTrashSelectAll */
-
-/* @begin:updateTrashSelectionUI */
-
 
 // Refreshes everything that depends on trashSelectMode/trashSelectedIds —
 // row checkmarks, the selected-count label, the enabled state of
@@ -347,9 +300,7 @@ function updateTrashSelectionUI() {
   // and one of those going off later is what was silently re-hiding this
   // button the first time select mode actually turned on.
 }
-/* @end:updateTrashSelectionUI */
 
-/* @begin:setTrashSelectMode */
 function setTrashSelectMode(on) {
   if (trashSelectMode === on) return;
   trashSelectMode = on;
@@ -368,10 +319,6 @@ function setTrashSelectMode(on) {
 
   updateTrashSelectionUI();
 }
-/* @end:setTrashSelectMode */
-
-/* @begin:toggleTrashRowMenu */
-
 
 // Per-row "…" menu — same open/close/outside-click shape as
 // closeSongViewMenu()/closePlaylistMenu() above, just scoped to one row
@@ -414,9 +361,7 @@ function toggleTrashRowMenu(id, rowEl) {
   });
   wrap.addEventListener('click', (e) => e.stopPropagation());
 }
-/* @end:toggleTrashRowMenu */
 
-/* @begin:closeTrashRowMenu */
 function closeTrashRowMenu() {
   const wrap = document.getElementById('trash-kebab-dropdown');
   trashKebabOpenId = null;
@@ -426,10 +371,6 @@ function closeTrashRowMenu() {
   wrap.classList.add('kebab-dropdown-exit');
   wrap.addEventListener('animationend', () => wrap.remove(), { once: true });
 }
-/* @end:closeTrashRowMenu */
-
-/* @begin:confirmPermanentlyDeleteTrashSongs */
-
 
 // Shared confirm modal for permanent deletion — takes one id or several
 // (the per-row kebab's Delete and the select-mode bulk Delete both funnel
@@ -470,10 +411,6 @@ function confirmPermanentlyDeleteTrashSongs(ids) {
 
   openModal(t('deleteBtn'), wrap);
 }
-/* @end:confirmPermanentlyDeleteTrashSongs */
-
-/* @begin:reloadSongLibrary */
-
 
 // Manual "Refresh song database" button refreshes each selected library.
 // Sources with bundlePrimary reload database.json; other sources fetch their
@@ -497,9 +434,7 @@ async function reloadSongLibrary() {
     // libraries refresh through their respective authoritative paths.
     for (const sourceKey of selected) {
       if (!isSelectedDbSource(sourceKey)) continue;
-      const source = state.sources[sourceKey];
-      source.syncAttempted = false;
-      await syncSongDataFromIndividuals(sourceKey, { forceRefresh: true, manual: true });
+      await loadSongDataFor(sourceKey, { forceRefresh: true });
       markSongsRefreshed(sourceKey);
       searchCacheWarmSources.delete(sourceKey);
       scheduleSearchCacheWarmup(sourceKey);
@@ -514,10 +449,6 @@ async function reloadSongLibrary() {
     btn.textContent = t('reloadBtn');
   }
 }
-/* @end:reloadSongLibrary */
-
-/* @begin:reloadApp */
-
 
 // Check for an update while retaining the complete installed app. A failed
 // download must never delete the worker/cache that can still launch offline.
@@ -538,18 +469,14 @@ async function reloadApp() {
     window.location.reload();
   }
 }
-/* @end:reloadApp */
 
-/* @begin:pushNavState */
 function pushNavState(data) {
   navSeq += 1;
   currentNavSeq = navSeq;
   currentNavIndex += 1;
   history.pushState({ ...data, seq: navSeq, index: currentNavIndex }, '', location.href);
 }
-/* @end:pushNavState */
 
-/* @begin:initHistoryNav */
 function initHistoryNav() {
   // Every pushState below reuses the same URL (only the state object
   // changes — {page: 'songs'} vs {page: 'song-view'}, etc.), since this is
@@ -645,7 +572,7 @@ function initHistoryNav() {
       }
       if (st.page === 'chord-finder' && st.chordViewer) {
         showPage('chord-finder', { pushHistory: false });
-        if (window.ChordFinder) window.ChordFinder.openChord(st.chordViewer.symbol, st.chordViewer);
+        loadOptionalScript('js/chord-finder.js').then(() => { if (state.currentPage === 'chord-finder') window.ChordFinder.openChord(st.chordViewer.symbol, st.chordViewer); }).catch(featureLoadFailed);
         return;
       }
       if (st.page === 'sheet-view' && st.sheetMusicId) {
@@ -683,10 +610,6 @@ function initHistoryNav() {
     showToast(t('toastPressBackAgain'));
   });
 }
-/* @end:initHistoryNav */
-
-/* @begin:initSplash */
-
 
 // ---------------------------------------------------------
 // Splash screen: shown briefly on launch, then fades into the app
@@ -716,10 +639,6 @@ function initSplash() {
   else window.addEventListener('load', hide, { once: true });
   return hide;
 }
-/* @end:initSplash */
-
-/* @begin:positionSegToggleThumb */
-
 
 // Slides/resizes a .seg-toggle-thumb (see the CSS) to sit exactly behind
 // whichever button in `container` is currently aria-pressed="true" — sized
@@ -757,16 +676,10 @@ function positionSegToggleThumb(container, opts = {}) {
     thumb.style.transitionDuration = '';
   }
 }
-/* @end:positionSegToggleThumb */
 
-/* @begin:updateAllSegToggleThumbs */
 function updateAllSegToggleThumbs(opts = {}) {
   document.querySelectorAll('.seg-toggle').forEach(el => positionSegToggleThumb(el, opts));
 }
-/* @end:updateAllSegToggleThumbs */
-
-/* @begin:renderSongLoadingState */
-
 
 // Switches which song database (see DB_SOURCES) the Songs page, search,
 // and playlist song-picker all browse — called from Settings → Song
@@ -782,29 +695,83 @@ function updateAllSegToggleThumbs(opts = {}) {
 // sort control for a field that doesn't exist; switching to a numbered
 // source later restores the person's sortPref (number order unless they
 // chose A–Z while on a numbered library).
+
+function applyDbSelection(keys, { primary } = {}) {
+  const selected = SOURCE_REGISTRY.normalizeSelection(keys);
+  const previousSelection = new Set(state.selectedDbSources);
+  const changed = selected.join('\u001f') !== songbookSelectionKey();
+  const revision = ++dbSelectionRevision;
+  state.selectedDbSources = selected;
+  updateReloadRowSub();
+  state.activeDbSource = selected.includes(primary) ? primary
+    : (selected.includes(state.activeDbSource) ? state.activeDbSource : selected[0]);
+
+  // A deliberate re-selection retries a failed bootstrap. Retained failed
+  // sources do not retry on every unrelated checkbox tap, and a still-running
+  // request remains shared rather than being restarted.
+  selected.forEach(key => {
+    const source = state.sources[key];
+    if (source.loadFailed && !source.loadPromise && (!previousSelection.has(key) || !state.multiDbSelect)) {
+      source.loaded = false;
+      source.loadFailed = false;
+    }
+  });
+
+  try {
+    localStorage.setItem('sb-dbs', JSON.stringify(selected));
+    localStorage.setItem('sb-db', state.activeDbSource);
+    localStorage.setItem('sb-db-multi', String(state.multiDbSelect));
+  } catch (_) {}
+  updateDbRowSub();
+  resetSongSyncProgress(state.activeDbSource);
+  if (changed) {
+    state.query = '';
+    state.songLabelFilters = [];
+    const search = document.getElementById('search-input');
+    if (search) search.value = '';
+    const page = document.getElementById('page-songs');
+    if (page) page.scrollTop = 0;
+    scrollMemory.songs = 0;
+  }
+  updateSongToolbarButtons();
+  const hasNumbers = sourceHasSongNumbers(SONGBOOK_SOURCE);
+  const numBtn = document.querySelector('.sort-btn[data-sort-by="num"]');
+  const alphaBtn = document.querySelector('.sort-btn[data-sort-by="alpha"]');
+  if (numBtn) numBtn.hidden = !hasNumbers;
+  state.sortBy = hasNumbers ? state.sortPref : 'alpha';
+  if (numBtn) numBtn.setAttribute('aria-pressed', String(state.sortBy === 'num'));
+  if (alphaBtn) alphaBtn.setAttribute('aria-pressed', String(state.sortBy === 'alpha'));
+
+  scheduleSongbookRender();
+  loadSelectedSongDatabases().then(() => {
+    if (revision !== dbSelectionRevision) return;
+    scheduleSongbookRender();
+    selected.forEach(scheduleSearchCacheWarmup);
+    finishSongSyncProgress(state.activeDbSource);
+    if (state.currentPage === 'sheet-music' && isSheetMusicFeatureEnabled()) renderSheetMusicLibrary();
+  }).catch(err => console.warn('Songbook: selected libraries could not load —', err));
+}
+
 function renderSongLoadingState() {
   const listEl = document.getElementById('song-list');
   const emptyEl = document.getElementById('empty-state');
   const countEl = document.getElementById('results-count');
   // Loading is intentionally represented ONLY by the thin progress line
   // under Search — no spinner, status sentence, or temporary list row.
-  if (listEl) listEl.innerHTML = '';
+  listEl?.songWindow?.close();
+  if (listEl) listEl.replaceChildren();
   if (emptyEl) emptyEl.hidden = true;
   if (countEl) countEl.textContent = '';
-  setSongSyncProgress(state.activeDbSource, 0, 0, { indeterminate: true });
+  showSongLoadingProgress();
   const track = document.getElementById('song-scroll-index');
   if (track) track.hidden = true;
 }
-/* @end:renderSongLoadingState */
 
-/* @begin:ensureSheetMusicCatalog */
 async function ensureSheetMusicCatalog() {
   if (!window.SheetMusicCatalog) throw new Error('Sheet Music catalog module is unavailable');
   return window.SheetMusicCatalog.load();
 }
-/* @end:ensureSheetMusicCatalog */
 
-/* @begin:updateSongSheetMusicButton */
 async function updateSongSheetMusicButton(sourceKey = state.activeSourceKey, songId = state.activeSong && state.activeSong.id) {
   const btn = document.getElementById('sv-sheet-music-btn');
   if (!btn) return;
@@ -828,9 +795,7 @@ async function updateSongSheetMusicButton(sourceKey = state.activeSourceKey, son
   btn.dataset.sheetMusicId = entry.id;
   btn.hidden = false;
 }
-/* @end:updateSongSheetMusicButton */
 
-/* @begin:applySheetMusicFeatureUI */
 function applySheetMusicFeatureUI() {
   const enabled = isSheetMusicFeatureEnabled();
   const production = isSheetMusicProductionEnabled();
@@ -854,9 +819,7 @@ function applySheetMusicFeatureUI() {
   }
   updateSongSheetMusicButton();
 }
-/* @end:applySheetMusicFeatureUI */
 
-/* @begin:bindSheetMusicPage */
 function bindSheetMusicPage() {
   const search = document.getElementById('sheet-music-search-input');
   if (search) {
@@ -886,9 +849,7 @@ function bindSheetMusicPage() {
     }, { passive: true });
   }
 }
-/* @end:bindSheetMusicPage */
 
-/* @begin:renderSheetMusicLibrary */
 async function renderSheetMusicLibrary() {
   if (!isSheetMusicFeatureEnabled()) return;
   const sourceKey = state.activeDbSource;
@@ -949,9 +910,7 @@ async function renderSheetMusicLibrary() {
   empty.textContent = all.length === 0 ? t('sheetMusicEmpty') : t('sheetMusicNoResults');
   empty.hidden = filtered.length !== 0;
 }
-/* @end:renderSheetMusicLibrary */
 
-/* @begin:openSheetMusicEntry */
 async function openSheetMusicEntry(entryOrId, opts = {}) {
   const { pushHistory = true } = opts;
   if (!isSheetMusicFeatureEnabled()) return;
@@ -982,9 +941,7 @@ async function openSheetMusicEntry(entryOrId, opts = {}) {
   showPage('sheet-view', { resetScroll: true });
   if (pushHistory) pushNavState({ page: 'sheet-view', sheetMusicId: entry.id });
 }
-/* @end:openSheetMusicEntry */
 
-/* @begin:renderSheetMusicViewer */
 function renderSheetMusicViewer(entry, song) {
   const number = document.getElementById('sheet-view-number');
   const title = document.getElementById('sheet-view-title');
@@ -1050,17 +1007,13 @@ function renderSheetMusicViewer(entry, song) {
 
   updateSheetMusicPageUI();
 }
-/* @end:renderSheetMusicViewer */
 
-/* @begin:getActiveSheetMusicEntry */
 function getActiveSheetMusicEntry() {
   return window.SheetMusicCatalog && state.activeSheetMusicId
     ? window.SheetMusicCatalog.getById(state.activeSheetMusicId)
     : null;
 }
-/* @end:getActiveSheetMusicEntry */
 
-/* @begin:syncSheetMusicPageFromScroll */
 function syncSheetMusicPageFromScroll() {
   const pagesEl = document.getElementById('sheet-view-pages');
   const entry = getActiveSheetMusicEntry();
@@ -1077,9 +1030,7 @@ function syncSheetMusicPageFromScroll() {
     updateSheetMusicPageUI();
   }
 }
-/* @end:syncSheetMusicPageFromScroll */
 
-/* @begin:goToSheetMusicPage */
 function goToSheetMusicPage(index) {
   const pagesEl = document.getElementById('sheet-view-pages');
   const entry = getActiveSheetMusicEntry();
@@ -1091,9 +1042,7 @@ function goToSheetMusicPage(index) {
   pagesEl.scrollTo({ left: target.offsetLeft, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   updateSheetMusicPageUI();
 }
-/* @end:goToSheetMusicPage */
 
-/* @begin:updateSheetMusicPageUI */
 function updateSheetMusicPageUI() {
   const entry = getActiveSheetMusicEntry();
   if (!entry) return;
@@ -1114,10 +1063,6 @@ function updateSheetMusicPageUI() {
   const back = document.getElementById('sheet-view-back-btn');
   if (back) back.setAttribute('aria-label', t('sheetMusicBackAria'));
 }
-/* @end:updateSheetMusicPageUI */
-
-/* @begin:bindNav */
-
 
 // ---------------------------------------------------------
 // Navigation — data-driven off PAGES above, so it doesn't need to change
@@ -1138,9 +1083,7 @@ function bindNav() {
     });
   });
 }
-/* @end:bindNav */
 
-/* @begin:showPage */
 function showPage(name, opts = {}) {
   const { pushHistory = false, replaceHistory = false, resetScroll = false } = opts;
   const page = PAGES[name];
@@ -1289,10 +1232,6 @@ function showPage(name, opts = {}) {
     history.replaceState({ page: name, seq: currentNavSeq, index: currentNavIndex }, '', location.href);
   }
 }
-/* @end:showPage */
-
-/* @begin:prefersReducedMotion */
-
 
 // Whether the person has asked the OS/browser to minimize motion — the
 // slide transition below is skipped entirely for them (falls back to the
@@ -1300,11 +1239,6 @@ function showPage(name, opts = {}) {
 function prefersReducedMotion() {
   return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
-/* @end:prefersReducedMotion */
-
-/* @begin:cancelRowExit */
-
-
 
 // Shared list-row animation bookkeeping used by search results, playlists,
 // and the Add Songs picker.
@@ -1317,9 +1251,7 @@ function cancelRowExit(el) {
     el._exitCleanup = null;
   }
 }
-/* @end:cancelRowExit */
 
-/* @begin:animateRowEnter */
 function animateRowEnter(el) {
   if (!el) return;
   el.classList.add('song-row-enter');
@@ -1327,9 +1259,7 @@ function animateRowEnter(el) {
     el.classList.remove('song-row-enter');
   }, { once: true });
 }
-/* @end:animateRowEnter */
 
-/* @begin:animateRowExit */
 function animateRowExit(el, onRemove) {
   if (!el || el.dataset.state === 'exiting') return;
   el.dataset.state = 'exiting';
@@ -1342,10 +1272,6 @@ function animateRowExit(el, onRemove) {
   el._exitCleanup = cleanup;
   el.addEventListener('animationend', cleanup, { once: true });
 }
-/* @end:animateRowExit */
-
-/* @begin:tapSongRowThenOpen */
-
 
 // Plays the .song-row-tap press animation on the clicked row and gives it
 // a beat to actually be seen before running the navigation itself — see
@@ -1357,10 +1283,6 @@ function tapSongRowThenOpen(rowEl, openFn) {
   rowEl.addEventListener('animationend', () => rowEl.classList.remove('song-row-tap'), { once: true });
   setTimeout(openFn, 90);
 }
-/* @end:tapSongRowThenOpen */
-
-/* @begin:runPageSlideTransition */
-
 
 // Runs v4's CSS push/pop for song pages and other detail pages. Its keyframes
 // also animate a shadow, so compositor-only rendering is not guaranteed.
@@ -1424,10 +1346,6 @@ function runPageSlideTransition(type, fromEl, toEl) {
     if (topEl._slideCleanup === cleanup) cleanup();
   }, (type === 'push' ? 320 : 260) + 120);
 }
-/* @end:runPageSlideTransition */
-
-/* @begin:runTabFadeTransition */
-
 
 // Crossfade for TAB_PAGES switches (tapping a different bottom-nav
 // button). The incoming page fades/rises in on top of the outgoing one —
@@ -1473,10 +1391,6 @@ function runTabFadeTransition(fromEl, toEl) {
   toEl._tabFadeCleanup = cleanup;
   toEl.addEventListener('animationend', cleanup);
 }
-/* @end:runTabFadeTransition */
-
-/* @begin:coalesceToNextFrame */
-
 
 // Coalesces rapid-fire calls (e.g. several 'input' events landing before
 // the browser gets a chance to paint — common on mobile when holding
@@ -1497,10 +1411,6 @@ function coalesceToNextFrame(fn) {
     });
   };
 }
-/* @end:coalesceToNextFrame */
-
-/* @begin:bindSongsPage */
-
 
 // ---------------------------------------------------------
 // Songs page: search + sort + list rendering
@@ -1562,10 +1472,6 @@ function bindSongsPage() {
     });
   });
 }
-/* @end:bindSongsPage */
-
-/* @begin:bindUserSongsPage */
-
 
 // ---------------------------------------------------------
 // User Songs page: its own list, search, and "+ New song" entry point.
@@ -1586,9 +1492,7 @@ function bindUserSongsPage() {
     openSongEditor(null);
   });
 }
-/* @end:bindUserSongsPage */
 
-/* @begin:renderUserSongList */
 function renderUserSongList(opts = {}) {
   renderSongList({
     sourceKey: 'user',
@@ -1600,16 +1504,10 @@ function renderUserSongList(opts = {}) {
   });
   document.getElementById('user-songs-empty-state').textContent = t('userSongsEmptyState');
 }
-/* @end:renderUserSongList */
 
-/* @begin:escapeHtml */
 function escapeHtml(str) {
   return str.replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 }
-/* @end:escapeHtml */
-
-/* @begin:visibleSongRowKeys */
-
 
 // Search result animations are intentionally limited to rows that are
 // actually visible. Animating hundreds/thousands of off-screen rows wastes
@@ -1644,9 +1542,7 @@ function visibleSongRowKeys(listEl) {
   });
   return keys;
 }
-/* @end:visibleSongRowKeys */
 
-/* @begin:renderSongList */
 function renderSongList(opts = {}) {
   const {
     sourceKey = SONGBOOK_SOURCE,
@@ -1664,6 +1560,7 @@ function renderSongList(opts = {}) {
 
   const source = sourceKey === SONGBOOK_SOURCE ? getSongbookSource() : state.sources[sourceKey];
   const listEl = document.getElementById(listElId);
+  listEl?.songWindow?.close();
   const emptyEl = document.getElementById(emptyElId);
   const countEl = document.getElementById(countElId);
 
@@ -1683,7 +1580,7 @@ function renderSongList(opts = {}) {
     emptyEl.hidden = true;
     countEl.textContent = '';
     if (listElId === 'song-list') {
-      setSongSyncProgress(state.activeDbSource, 0, 0, { indeterminate: true });
+      showSongLoadingProgress();
       updateSongScrollIndex([], false, '');
     }
     return;
@@ -1725,6 +1622,14 @@ function renderSongList(opts = {}) {
   const hasNumbers = sourceHasSongNumbers(sourceKey);
 
   const q = query;
+
+  if (filtered.length > 120 && listElId === 'song-list') {
+    const row = song => buildSongRow(song, songHasVisibleNumber(song, sourceKey, hasNumbers), q, songSourceKey(song, sourceKey));
+    mountSongWindow(listEl, document.getElementById('page-songs'), filtered, row);
+    appendSongbookLoadErrors(listEl, source);
+    updateSongScrollIndex(filtered, hasNumbers, q || (state.songLabelFilters.length ? '__labels__' : ''));
+    return;
+  }
 
   if (!animate || prefersReducedMotion()) {
     // Plain rebuild for non-search-driven renders (tab visits, db switch,
@@ -1810,10 +1715,6 @@ function renderSongList(opts = {}) {
   appendSongbookLoadErrors(listEl, source);
   if (listElId === 'song-list') updateSongScrollIndex(filtered, hasNumbers, q || (state.songLabelFilters.length ? '__label_filter__' : ''));
 }
-/* @end:renderSongList */
-
-/* @begin:onSongsPageEnter */
-
 
 // Returning to Songs should not rebuild thousands of rows just because the
 // page became visible again. The rows themselves are already current; the
@@ -1847,10 +1748,6 @@ function onSongsPageEnter() {
   refreshSongbookFavoriteMarkers();
   updateScrollThumbPosition();
 }
-/* @end:onSongsPageEnter */
-
-/* @begin:scrollIndexLetter */
-
 
 // ---------------------------------------------------------
 // Songbook fast-scroll indicator — a small One-UI/Pixel-style scrollbar
@@ -1872,10 +1769,6 @@ function scrollIndexLetter(title) {
   const raw = Array.from(String(title || '').trim())[0];
   return !raw || /[0-9]/.test(raw) ? '#' : raw.toUpperCase();
 }
-/* @end:scrollIndexLetter */
-
-/* @begin:computeScrollIndexEntries */
-
 
 // One entry per actual song, in the current sorted order. Never infer a
 // number from its array index or round it: future books can start anywhere,
@@ -1891,26 +1784,18 @@ function computeScrollIndexEntries(sortedSongs, sortBy, hasNumbers) {
       ? String(song.number) : scrollIndexLetter(song.title),
   }));
 }
-/* @end:computeScrollIndexEntries */
-
-/* @begin:measureScrollIndexEntries */
-
 
 // Retain row references, not pixel offsets. content-visibility:auto changes
 // off-screen placeholder heights as songs are laid out; resizing and font
 // loading also change geometry. Read current bounds only when scrubbing.
 function measureScrollIndexEntries(entries) {
   const listEl = document.getElementById('song-list');
-  if (!listEl) return entries;
+  if (!listEl || listEl.songWindow) return entries;
   const rows = new Map(Array.from(listEl.children, li => [li.dataset.rowKey, li]));
   const sourceKey = listEl.dataset.renderSourceKey;
   entries.forEach(entry => { entry.row = rows.get(`${entry.sourceKey || sourceKey}:${entry.id}`); });
   return entries;
 }
-/* @end:measureScrollIndexEntries */
-
-/* @begin:updateSongScrollIndex */
-
 
 // Rebuilds scrollIndexEntries from whatever the Songbook list's most
 // recent render actually produced, and re-syncs the thumb to the list's
@@ -1950,10 +1835,6 @@ function updateSongScrollIndex(sortedSongs, hasNumbers, query) {
   track.hidden = false;
   updateScrollThumbPosition();
 }
-/* @end:updateSongScrollIndex */
-
-/* @begin:labelForScrollTop */
-
 
 // Follow a point inside the visible viewport, from its top at the start to
 // its bottom at the end. This includes the final screenful gradually rather
@@ -1967,6 +1848,11 @@ function labelForScrollTop(scrollTop, maxScroll) {
   const limit = maxScroll == null ? pageEl.scrollHeight - pageEl.clientHeight : maxScroll;
   const ratio = limit > 0 ? Math.min(1, Math.max(0, scrollTop / limit)) : 0;
   const targetY = pageEl.getBoundingClientRect().top + ratio * pageEl.clientHeight;
+  const songWindow = document.getElementById('song-list')?.songWindow;
+  if (songWindow) {
+    const index = songWindow.indexAt(targetY, ratio);
+    return index < 0 ? SCROLL_INDEX_SEARCH_LABEL : entries[index].label;
+  }
   const topAt = i => entries[i].row.getBoundingClientRect().top;
   if (!entries[0].row || !entries[0].row.isConnected) return '';
   if (targetY < topAt(0)) return SCROLL_INDEX_SEARCH_LABEL;
@@ -1988,9 +1874,7 @@ function labelForScrollTop(scrollTop, maxScroll) {
   const fraction = Math.min(0.999999, Math.max(0, (targetY - rowTop) / Math.max(1, nextTop - rowTop)));
   return entries[start + Math.floor(fraction * (end - start + 1))].label;
 }
-/* @end:labelForScrollTop */
 
-/* @begin:renderThumbTransform */
        // clamp so a hard flick can't look broken
 
 // Writes the thumb's position and current squish together as one
@@ -2005,10 +1889,6 @@ function renderThumbTransform() {
   const scaleX = 1 - s * 0.6;
   thumb.style.transform = `translateY(${thumbTranslateY}px) scaleY(${scaleY.toFixed(3)}) scaleX(${scaleX.toFixed(3)})`;
 }
-/* @end:renderThumbTransform */
-
-/* @begin:stepThumbSquish */
-
 
 // The spring's own animation loop — steps thumbSquish/thumbSquishVelocity
 // one frame via simple Euler integration and keeps re-scheduling itself
@@ -2032,10 +1912,6 @@ function stepThumbSquish(now) {
     thumbSquishLastFrame = null;
   }
 }
-/* @end:stepThumbSquish */
-
-/* @begin:nudgeThumbSquish */
-
 
 // Kicks the spring with an instantaneous velocity change — a quick squeeze
 // on grab, or an ongoing nudge proportional to drag speed — and (re)starts
@@ -2047,10 +1923,6 @@ function nudgeThumbSquish(velocityDelta) {
     thumbSquishRAF = requestAnimationFrame(stepThumbSquish);
   }
 }
-/* @end:nudgeThumbSquish */
-
-/* @begin:updateScrollThumbPosition */
-
 
 // Moves the thumb to match #page-songs' current scroll position —
 // continuous/proportional, like a normal scrollbar, not stepped between
@@ -2066,10 +1938,6 @@ function updateScrollThumbPosition() {
   thumbTranslateY = ratio * travel;
   renderThumbTransform();
 }
-/* @end:updateScrollThumbPosition */
-
-/* @begin:setScrollIndexActive */
-
 
 // Brings the indicator to full opacity (see .scroll-index.is-active in
 // css/style.css) and cancels any pending fade — used both by an ordinary
@@ -2078,10 +1946,6 @@ function setScrollIndexActive(active) {
   const track = document.getElementById('song-scroll-index');
   if (track) track.classList.toggle('is-active', active);
 }
-/* @end:setScrollIndexActive */
-
-/* @begin:scheduleScrollIndexFade */
-
 
 // Fades the indicator back to its quiet resting state a moment after
 // scrolling/dragging stops — never while still dragging (checked at fire
@@ -2093,10 +1957,6 @@ function scheduleScrollIndexFade() {
     if (!scrollIndexDragging) setScrollIndexActive(false);
   }, 900);
 }
-/* @end:scheduleScrollIndexFade */
-
-/* @begin:bindScrollIndexInteraction */
-
 
 // Pointer Events share the same handle drag for mouse and touch.
 function bindScrollIndexInteraction() {
@@ -2237,10 +2097,6 @@ function bindScrollIndexInteraction() {
   }
   if (document.fonts) document.fonts.ready.then(refreshGeometry);
 }
-/* @end:bindScrollIndexInteraction */
-
-/* @begin:getSongListSubtitle */
-
 
 // Song-list subtitle priority: show the first alternate title when one
 // exists; the artist is only a fallback. This applies consistently across
@@ -2257,9 +2113,7 @@ function getSongListSubtitle(song) {
   if (firstAltTitle) return firstAltTitle;
   return String(song.artist || '').trim();
 }
-/* @end:getSongListSubtitle */
 
-/* @begin:buildSongRow */
 function buildSongRow(song, hasNumbers, q, sourceKey) {
   const li = document.createElement('li');
   li.dataset.rowKey = `${sourceKey}:${song.id}`;
@@ -2272,9 +2126,7 @@ function buildSongRow(song, hasNumbers, q, sourceKey) {
   updateSongRowContent(li, song, hasNumbers, q);
   return li;
 }
-/* @end:buildSongRow */
 
-/* @begin:updateSongRowContent */
 function updateSongRowContent(li, song, hasNumbers, q) {
   const row = li.firstElementChild;
   // Read by the #song-list[data-view="tiles"] CSS (see style.css) to fall
@@ -2295,9 +2147,7 @@ function updateSongRowContent(li, song, hasNumbers, q) {
     </span>
   `;
 }
-/* @end:updateSongRowContent */
 
-/* @begin:refreshSongbookFavoriteMarkers */
 function refreshSongbookFavoriteMarkers() {
   const list = document.getElementById('song-list');
   if (!list) return;
@@ -2312,10 +2162,6 @@ function refreshSongbookFavoriteMarkers() {
     } else if (!wanted && existing) existing.remove();
   });
 }
-/* @end:refreshSongbookFavoriteMarkers */
-
-/* @begin:animateListRefresh */
-
 
 // Whole-block opacity/translate dip-and-recover. Ordinary search/sort
 // updates no longer use this — see the per-row song-row-enter/exit
@@ -2334,10 +2180,6 @@ function animateListRefresh(...els) {
   void targets[0].offsetWidth;
   targets.forEach(el => el.classList.add('list-refresh-flash'));
 }
-/* @end:animateListRefresh */
-
-/* @begin:bindSongView */
-
 
 // ---------------------------------------------------------
 // Song view: chord-over-lyric rendering + transpose
@@ -2436,10 +2278,6 @@ function bindSongView() {
   });
   document.addEventListener('click', () => closeSongViewMenu());
 }
-/* @end:bindSongView */
-
-/* @begin:updateSongViewMenuUI */
-
 
 // The "…" menu itself has no reason to hide anymore — "Add to playlist"
 // applies to every song, official or user-authored — so this is now just
@@ -2449,15 +2287,11 @@ function bindSongView() {
 function updateSongViewMenuUI() {
   closeSongViewMenu();
 }
-/* @end:updateSongViewMenuUI */
 
-/* @begin:toggleSongViewMenu */
 function toggleSongViewMenu() {
   songViewMenuOpen ? closeSongViewMenu() : openSongViewMenu();
 }
-/* @end:toggleSongViewMenu */
 
-/* @begin:openSongViewMenu */
 function openSongViewMenu() {
   const song = state.activeSong;
   if (!song) return;
@@ -2531,9 +2365,7 @@ function openSongViewMenu() {
   });
   wrap.addEventListener('click', (e) => e.stopPropagation());
 }
-/* @end:openSongViewMenu */
 
-/* @begin:closeSongViewMenu */
 function closeSongViewMenu() {
   const wrap = document.getElementById('sv-kebab-dropdown');
   songViewMenuOpen = false;
@@ -2544,10 +2376,6 @@ function closeSongViewMenu() {
   wrap.classList.add('kebab-dropdown-exit');
   wrap.addEventListener('animationend', () => wrap.remove(), { once: true });
 }
-/* @end:closeSongViewMenu */
-
-/* @begin:toggleDisplayMode */
-
 
 // Display mode: hides everything on the song view except the lyrics
 // themselves — back button, favorite, transpose, text size, links, audio
@@ -2560,20 +2388,23 @@ function toggleDisplayMode() {
   state.displayMode = !state.displayMode;
   applyDisplayMode();
 }
-/* @end:toggleDisplayMode */
 
-/* @begin:applyDisplayMode */
 function applyDisplayMode() {
   document.getElementById('page-song-view').classList.toggle('display-mode', state.displayMode);
 }
-/* @end:applyDisplayMode */
 
 let presentationSettingsResume = null;
-/* @begin:openPresentationMode */
+
 // Presentation mode: full-screen lyric slides (js/presentation.js). It gets
 // its own history entry so the hardware/browser Back button closes it and
 // returns to the song instead of leaving the song view underneath.
-function openPresentationMode({ resume = null } = {}) {
+async function openPresentationMode({ resume = null } = {}) {
+  const original = state.activeSong;
+  if (!window.SongPresentation) {
+    try { await loadOptionalScript('js/presentation.js'); }
+    catch (error) { featureLoadFailed(error); return; }
+    if (state.currentPage !== 'song-view' || state.activeSong !== original) return;
+  }
   const song = resume?.song || state.activeSong;
   if (!song || !window.SongPresentation || window.SongPresentation.isOpen()) return;
   const playlist = !resume && history.state?.playlistId && getPlaylist(history.state.playlistId);
@@ -2592,18 +2423,14 @@ function openPresentationMode({ resume = null } = {}) {
     onOpenSettings: openPresentationSettingsFromOverlay,
   });
 }
-/* @end:openPresentationMode */
 
-/* @begin:closePresentationMode */
 function closePresentationMode() {
   if (!window.SongPresentation || !window.SongPresentation.isOpen()) return;
   // Leave through history when our entry is on top, so Back/Forward stay in step.
   if (history.state && history.state.presentation) history.back();
   else window.SongPresentation.close();
 }
-/* @end:closePresentationMode */
 
-/* @begin:openPresentationSettingsFromOverlay */
 // Open settings above the presentation history entry, keeping its song and
 // slide position. Going Back resumes the same presentation instead of landing
 // in the song reader. Exiting fullscreen is necessary to show Settings.
@@ -2613,9 +2440,7 @@ function openPresentationSettingsFromOverlay() {
   window.SongPresentation.close();
   showPage('presentation-settings', { pushHistory: true, resetScroll: true });
 }
-/* @end:openPresentationSettingsFromOverlay */
 
-/* @begin:updateFavoriteButtonUI */
 function updateFavoriteButtonUI() {
   const song = state.activeSong;
   const btn = document.getElementById('sv-favorite-btn');
@@ -2626,10 +2451,6 @@ function updateFavoriteButtonUI() {
   if (svg) svg.setAttribute('data-icon', isFav ? 'heart-filled' : 'heart-outline');
   injectIcon(svg);
 }
-/* @end:updateFavoriteButtonUI */
-
-/* @begin:fixNativeAudioControlsPaint */
-
 
 // Chromium's native <audio controls> is a shadow-DOM widget (play button,
 // scrubber, time, volume) that's laid out once when the element becomes
@@ -2649,9 +2470,7 @@ function fixNativeAudioControlsPaint() {
     a.hidden = false;
   });
 }
-/* @end:fixNativeAudioControlsPaint */
 
-/* @begin:openSong */
 function openSong(song, opts = {}) {
   const { pushHistory = true, sourceKey = state.activeDbSource } = opts;
   if (pushHistory) {
@@ -2709,9 +2528,10 @@ function openSong(song, opts = {}) {
     a.removeAttribute('src');
     a.load();
   });
-  if (song.audio && song.audio.length) {
+  const audio = normalizeAudio(song.audio);
+  if (audio.length) {
     audioEl.hidden = false;
-    audioEl.innerHTML = song.audio.map(a => {
+    audioEl.innerHTML = audio.map(a => {
       const url = escapeHtml(a.url || a);
       return `
         <div class="audio-item">
@@ -2751,9 +2571,7 @@ function openSong(song, opts = {}) {
     page.scrollTop = Math.max(0, opts.scrollTop);
   }
 }
-/* @end:openSong */
 
-/* @begin:updateTransposeUI */
 function updateTransposeUI(opts = {}) {
   const { animate = false } = opts;
   const offsetEl = document.getElementById('transpose-offset');
@@ -2772,10 +2590,6 @@ function updateTransposeUI(opts = {}) {
   document.getElementById('sv-key').textContent = song ? transposeChord(song.key, state.transpose) : '—';
   renderLyrics({ animateChords: animate });
 }
-/* @end:updateTransposeUI */
-
-/* @begin:rememberSongChordViewer */
-
 
 // ---------------------------------------------------------
 // Chord viewer popup.
@@ -2795,10 +2609,14 @@ function rememberSongChordViewer(snapshot) {
   else delete data.chordViewer;
   history.replaceState(data, '', location.href);
 }
-/* @end:rememberSongChordViewer */
 
-/* @begin:openChordFinderFromSong */
-function openChordFinderFromSong(snapshot) {
+async function openChordFinderFromSong(snapshot) {
+  const song = state.activeSong;
+  if (!window.ChordFinder) {
+    try { await loadOptionalScript('js/chord-finder.js'); }
+    catch (error) { featureLoadFailed(error); return; }
+    if (song !== state.activeSong) return;
+  }
   if (state.currentPage !== 'song-view' || !state.activeSong || !window.ChordFinder) return;
   // Keep the return popup on the song's entry, then push exactly one tool entry.
   rememberSongChordViewer(snapshot);
@@ -2807,13 +2625,12 @@ function openChordFinderFromSong(snapshot) {
   closeModal({ immediate: true });
   window.ChordFinder.openChord(snapshot.symbol, snapshot);
 }
-/* @end:openChordFinderFromSong */
 
-/* @begin:bindChordViewer */
 function bindChordViewer() {
-  if (!window.SongChordViewer || !window.ChordFinder) return;
+  if (!window.SongChordViewer) return;
   window.SongChordViewer.bind({
     rootId: 'lyrics-container',
+    prepare: () => window.ChordFinder ? null : loadOptionalScript('js/chord-finder.js'),
     openModal,
     renderVoicings: (symbol, instrument) => instrument === 'piano'
       ? window.ChordFinder.getPianoChordVoicings(symbol, 4)
@@ -2831,9 +2648,7 @@ function bindChordViewer() {
     finderText: () => t('chordViewerOpenFinder'),
   });
 }
-/* @end:bindChordViewer */
 
-/* @begin:bindLyricsCopy */
 function bindLyricsCopy() {
   document.addEventListener('copy', (e) => {
     const sel = window.getSelection && window.getSelection();
@@ -2855,294 +2670,7 @@ function bindLyricsCopy() {
     e.preventDefault();
   });
 }
-/* @end:bindLyricsCopy */
 
-/* @begin:bindSongEditor */
-
-
-// ---------------------------------------------------------
-// Song editor (v3): shared by both "New song" and "Edit song" (see
-// state.editorSongId). Parses the same [Am]-before-syllable notation
-// official songs use straight out of a plain textarea — no separate
-// chord-entry UI — and previews it live through the real renderLyrics()
-// engine, so what's shown while editing is exactly how the song will
-// look once saved (see renderLyrics()'s containerId/song/transpose
-// params, added specifically so this could reuse it as-is).
-// ---------------------------------------------------------
-function bindSongEditor() {
-  window.addEventListener('beforeunload', e => {
-    if (state.currentPage !== 'song-editor' || !editorHasChanges()) return;
-    e.preventDefault();
-    e.returnValue = '';
-  });
-  document.getElementById('editor-back-btn').addEventListener('click', () => history.back());
-  document.getElementById('editor-save-btn').addEventListener('click', saveSongFromEditor);
-  document.getElementById('editor-format-help-btn').addEventListener('click', openEditorFormattingHelp);
-  // coalesceToNextFrame (same pattern as the search box in bindSongsPage
-  // and the picker filter in openAddSongsModal) batches this to once per
-  // animation frame instead of running on every single keystroke.
-  // renderEditorPreview -> renderLyrics is not cheap: it re-tokenizes every
-  // lyric line with regex, walks chord/word runs, and rebuilds a handful
-  // of DOM nodes per word from scratch. Left un-batched (as this was), a
-  // longer song made typing in the lyrics box visibly laggy — each
-  // keystroke paid that full rebuild synchronously, even for someone who
-  // just typed several characters in a fast burst.
-  document.getElementById('editor-lyrics').addEventListener('input', coalesceToNextFrame(renderEditorPreview));
-  document.getElementById('editor-delete-btn').addEventListener('click', () => {
-    const song = findSongByRef('user', state.editorSongId);
-    if (song) confirmDeleteUserSong(song, { fromEditor: true });
-  });
-}
-/* @end:bindSongEditor */
-
-/* @begin:openSongEditor */
-
-
-// song: null opens a blank "New song" form; an existing user-song object
-// opens it pre-filled for editing. Always navigates via showPage (pushing
-// history), same as openSong/openPlaylist, so the hardware/gesture back
-// button leaves the editor the same way it leaves anywhere else in the app.
-function openSongEditor(song, opts = {}) {
-  const { pushHistory = true } = opts;
-  state.editorSongId = song ? song.id : null;
-
-  document.getElementById('editor-page-title').textContent =
-    song ? t('editSongTitle') : t('newSongTitle');
-  document.getElementById('editor-title').value = song ? song.title || '' : '';
-  document.getElementById('editor-artist').value = song ? song.artist || '' : '';
-  document.getElementById('editor-key').value = song ? song.key || '' : '';
-  // Prefer the new `links` field; fall back to a legacy `audio` entry so a
-  // song saved before this field became a plain link (rather than an
-  // embedded audio player) still shows its URL back in the editor.
-  document.getElementById('editor-link').value =
-    (song && song.links && song.links[0] && song.links[0].url) ||
-    (song && song.audio && song.audio[0] && song.audio[0].url) || '';
-  document.getElementById('editor-lyrics').value = song ? (song.lyrics || []).join('\n') : '';
-
-  // Labels: a local draft, like every other field here — see this field's
-  // markup comment in index.html and saveSongFromEditor() below for where
-  // it actually gets committed. Existing user songs start from whatever's
-  // currently stored (official-vs-user is a non-issue here: the editor is
-  // only ever used for User Songs, so sourceKey is always 'user').
-  state.editorLabelsDraft = song ? effectiveLabels('user', song.id, song) : [];
-  const labelsContainer = document.getElementById('editor-labels-editor');
-  labelsContainer.innerHTML = '';
-  labelsContainer.appendChild(buildLabelEditor({
-    getLabels: () => state.editorLabelsDraft,
-    addLabel: (label) => {
-      const value = label.trim();
-      if (value && !state.editorLabelsDraft.some(l => l.toLowerCase() === value.toLowerCase())) {
-        state.editorLabelsDraft = [...state.editorLabelsDraft, value];
-      }
-    },
-    removeLabel: (label) => {
-      state.editorLabelsDraft = state.editorLabelsDraft.filter(l => l !== label);
-    },
-    suggestionSourceKey: 'user',
-  }));
-
-  document.getElementById('editor-delete-btn').hidden = !song;
-  document.getElementById('editor-delete-btn').textContent = t('deleteSongBtn');
-
-  renderEditorPreview();
-  editorBaseline = editorSnapshot();
-  showPage('song-editor', { resetScroll: true });
-  if (pushHistory) {
-    pushNavState({ page: 'song-editor', editorSongId: state.editorSongId });
-  }
-}
-/* @end:openSongEditor */
-
-/* @begin:renderEditorPreview */
-
-
-// Renders the textarea's CURRENT (unsaved) content through the same
-// renderLyrics() engine a real song view uses, into #editor-preview
-// instead of #lyrics-container — see renderLyrics()'s containerId param.
-// Runs on every keystroke (see bindSongEditor's input listener), so chord
-// placement is visibly correct before the person ever taps Save.
-function renderEditorPreview() {
-  const raw = document.getElementById('editor-lyrics').value;
-  const lyrics = raw.split('\n');
-  const hasContent = raw.trim() !== '';
-  const previewEl = document.getElementById('editor-preview');
-
-  if (!hasContent) {
-    previewEl.innerHTML = `<p class="editor-preview-empty">${escapeHtml(t('editorPreviewEmpty'))}</p>`;
-    return;
-  }
-
-  renderLyrics({
-    containerId: 'editor-preview',
-    song: { lyrics },
-    transpose: 0, // preview always shows the song's own written key — transposing is a song-view-only control
-  });
-}
-/* @end:renderEditorPreview */
-
-/* @begin:openEditorFormattingHelp */
-function openEditorFormattingHelp() {
-  const wrap = document.createElement('div');
-  wrap.className = 'editor-format-help';
-
-  const intro = document.createElement('p');
-  intro.className = 'editor-format-help-intro';
-  intro.textContent = t('editorFormatHelpIntro');
-  wrap.appendChild(intro);
-
-  const rules = document.createElement('div');
-  rules.className = 'editor-format-rules';
-  [
-    ['editorFormatHelpChordTitle', 'editorFormatHelpChordBody'],
-    ['editorFormatHelpSectionsTitle', 'editorFormatHelpSectionsBody'],
-    ['editorFormatHelpLabelTitle', 'editorFormatHelpLabelBody'],
-  ].forEach(([titleKey, bodyKey], index) => {
-    const row = document.createElement('div');
-    row.className = 'editor-format-rule';
-
-    const step = document.createElement('span');
-    step.className = 'editor-format-step';
-    step.textContent = String(index + 1);
-
-    const copy = document.createElement('div');
-    copy.className = 'editor-format-rule-copy';
-    const title = document.createElement('strong');
-    title.textContent = t(titleKey);
-    const body = document.createElement('p');
-    body.textContent = t(bodyKey);
-    copy.append(title, body);
-
-    row.append(step, copy);
-    rules.appendChild(row);
-  });
-  wrap.appendChild(rules);
-
-  const source = t('editorFormatHelpExampleSource');
-  const example = document.createElement('div');
-  example.className = 'editor-format-example';
-
-  const typeLabel = document.createElement('span');
-  typeLabel.className = 'editor-format-example-label';
-  typeLabel.textContent = t('editorFormatHelpTypeLabel');
-  const sourceBox = document.createElement('pre');
-  sourceBox.className = 'editor-format-source';
-  sourceBox.textContent = source;
-
-  const previewLabel = document.createElement('span');
-  previewLabel.className = 'editor-format-example-label editor-format-preview-label';
-  previewLabel.textContent = t('editorFormatHelpPreviewLabel');
-  const preview = document.createElement('div');
-  preview.id = 'editor-format-help-preview';
-  preview.className = 'lyrics-container editor-format-preview';
-
-  example.append(typeLabel, sourceBox, previewLabel, preview);
-  wrap.appendChild(example);
-
-  openModal(t('editorFormatHelpTitle'), wrap);
-  renderLyrics({
-    containerId: 'editor-format-help-preview',
-    song: { lyrics: source.split('\n') },
-    transpose: 0,
-  });
-}
-/* @end:openEditorFormattingHelp */
-
-/* @begin:saveSongFromEditor */
-function saveSongFromEditor() {
-  const title = document.getElementById('editor-title').value.trim();
-  if (!title) {
-    showToast(t('toastSongTitleRequired'));
-    document.getElementById('editor-title').focus();
-    return;
-  }
-
-  const artist = document.getElementById('editor-artist').value.trim();
-  const key = document.getElementById('editor-key').value.trim();
-  const linkUrl = document.getElementById('editor-link').value.trim();
-  const lyrics = document.getElementById('editor-lyrics').value.split('\n');
-
-  const existing = state.editorSongId ? findSongByRef('user', state.editorSongId) : null;
-  const song = {
-    id: existing ? existing.id : genUserSongId(),
-    title,
-    artist: artist || undefined,
-    key: key || undefined,
-    lyrics,
-    // A plain, clickable link (YouTube, a streaming page, anything) — not
-    // an embedded audio player, since the URL isn't guaranteed to be a
-    // playable audio file. Rendered via the same sv-link-btn list as the
-    // official songbook's own links (see renderSongView()).
-    links: linkUrl ? [{ url: linkUrl, label: t('songLinkLabel') }] : [],
-    // labels/sheetMusic are wired into the data model now (matching how
-    // official songs already carry these fields — see README's "Song data
-    // structure") so v3.5's label UI can start writing here without any
-    // schema change to songs saved today.
-    labels: existing ? existing.labels || [] : [],
-    sheetMusic: existing ? existing.sheetMusic || [] : [],
-    // The editor does not expose alternate titles. Keep imported aliases
-    // when a person edits the visible title, lyrics, or chords.
-    ...(existing && existing.alternateTitles ? { alternateTitles: existing.alternateTitles } : {}),
-  };
-
-  saveUserSong(song).then(() => {
-    editorBaseline = null;
-    // Commit the label draft now that the song itself is confirmed saved
-    // — see openSongEditor()'s comment on why labels are held as a local
-    // draft rather than writing straight through like the song-view
-    // modal does. song.id is stable across create/update (genUserSongId()
-    // only runs above when there's no existing song), so this is correct
-    // for both cases.
-    setPersonalLabels('user', song.id, state.editorLabelsDraft);
-    showToast(existing ? t('toastSongUpdated') : t('toastSongCreated'));
-    if (state.currentPage === 'user-songs') renderUserSongList({ animate: true });
-    // Whatever page this editor was opened from (the User Songs list, or
-    // song-view via the kebab menu) is one history entry back — its
-    // popstate handler re-resolves the song by id from
-    // state.sources.user.songs (see initHistoryNav's song-view branch),
-    // which saveUserSong() above already updated in place, so backing out
-    // shows the edit immediately with no separate refresh call needed here.
-    history.back();
-  }).catch(err => {
-    console.error('Songbook: failed to save user song —', err);
-    showToast(t('toastSongSaveFailed'));
-  });
-}
-/* @end:saveSongFromEditor */
-
-/* @begin:confirmDiscardEditorChanges */
-// The app's own "discard unsaved changes?" dialog, replacing window.confirm():
-// a native confirm looks like a browser alert on the website, and wrapped web
-// views often show it wrongly or not at all. Same modal pattern as
-// confirmDeleteUserSong(). Closing it any other way (backdrop, Escape) keeps
-// the person in the editor. Discarding clears the editor baseline and then
-// runs onDiscard() to repeat the navigation that was interrupted.
-function confirmDiscardEditorChanges(onDiscard) {
-  const wrap = document.createElement('div');
-  const p = document.createElement('p');
-  p.className = 'modal-hint';
-  p.style.marginTop = '0';
-  p.textContent = t('discardEditorChanges');
-  const actions = document.createElement('div');
-  actions.className = 'modal-actions';
-  actions.innerHTML = `
-    <button type="button" class="btn-secondary" id="discard-editor-cancel"></button>
-    <button type="button" class="btn-primary btn-danger" id="discard-editor-confirm"></button>
-  `;
-  wrap.appendChild(p);
-  wrap.appendChild(actions);
-  actions.querySelector('#discard-editor-cancel').textContent = t('cancelBtn');
-  actions.querySelector('#discard-editor-confirm').textContent = t('discardBtn');
-  actions.querySelector('#discard-editor-cancel').addEventListener('click', closeModal);
-  actions.querySelector('#discard-editor-confirm').addEventListener('click', () => {
-    closeModal();
-    editorBaseline = null;
-    onDiscard();
-  });
-  openModal(t('discardBtn'), wrap);
-}
-/* @end:confirmDiscardEditorChanges */
-
-/* @begin:confirmDeleteUserSong */
 function confirmDeleteUserSong(song, opts = {}) {
   const { fromEditor = false } = opts;
   const wrap = document.createElement('div');
@@ -3189,9 +2717,7 @@ function confirmDeleteUserSong(song, opts = {}) {
 
   openModal(t('deleteSongTitle'), wrap);
 }
-/* @end:confirmDeleteUserSong */
 
-/* @begin:updateSongToolbarButtons */
 function updateSongToolbarButtons() {
   const toolsBtn = document.getElementById('song-search-tools-btn');
   const filterCount = document.getElementById('song-label-filter-count');
@@ -3206,10 +2732,6 @@ function updateSongToolbarButtons() {
     filterCount.textContent = count > 9 ? '9+' : String(count);
   }
 }
-/* @end:updateSongToolbarButtons */
-
-/* @begin:openSongSearchToolsModal */
-
 
 // One search-field action owns both of the quick Songbook controls: view
 // layout and label filtering. Keeping them in one modal mirrors the single
@@ -3331,10 +2853,6 @@ function openSongSearchToolsModal() {
   initIcons(wrap);
   openModal(t('searchOptionsTitle'), wrap);
 }
-/* @end:openSongSearchToolsModal */
-
-/* @begin:labelsInUse */
-
 
 // Every label currently in use within one source (the active official
 // database, or 'user') — feeds that page's browse/filter chip row, so
@@ -3349,741 +2867,6 @@ function labelsInUse(sourceKey) {
   });
   return Array.from(set);
 }
-/* @end:labelsInUse */
-
-/* @begin:bindPlaylistsPage */
-
-
-// ---------------------------------------------------------
-// Playlists page: list of playlists (Favorites pinned first)
-// ---------------------------------------------------------
-function bindPlaylistsPage() {
-  document.getElementById('new-playlist-btn').addEventListener('click', () => {
-    promptCreatePlaylist((id) => openPlaylist(id));
-  });
-}
-/* @end:bindPlaylistsPage */
-
-/* @begin:buildPlaylistRow */
-
-
-// Builds one playlist row <li> from scratch (icon + title + song count +
-// click handler). Used for every row on a plain rebuild, and for rows
-// that are newly entering on a diffed (animate: true) render — see
-// updatePlaylistRowContent() for the reused-row counterpart.
-function buildPlaylistRow(id, pl) {
-  const li = document.createElement('li');
-  li.dataset.plId = id;
-  const row = document.createElement('button');
-  row.className = 'playlist-row' + (pl.isFavorites ? ' is-favorites' : '');
-  row.innerHTML = `
-    <span class="playlist-icon"><svg viewBox="0 0 24 24" data-icon="${pl.isFavorites ? 'heart-filled' : 'nav-playlist'}"></svg></span>
-    <span class="playlist-row-text">
-      <span class="playlist-row-title">${escapeHtml(playlistDisplayName(pl))}</span>
-      <span class="playlist-row-sub">${t('playlistSongCount', playlistSongCount(pl))}</span>
-    </span>
-  `;
-  row.addEventListener('click', () => openPlaylist(id));
-  li.appendChild(row);
-  initIcons(li);
-  return li;
-}
-/* @end:buildPlaylistRow */
-
-/* @begin:updatePlaylistRowContent */
-
-
-// Refreshes an existing row's text in place (name/song-count can change —
-// e.g. a rename, or a song added elsewhere) without touching its icon or
-// click handler. isFavorites never changes for a given id, so the icon
-// never needs to be re-picked here.
-function updatePlaylistRowContent(li, pl) {
-  const row = li.firstElementChild;
-  row.querySelector('.playlist-row-title').textContent = playlistDisplayName(pl);
-  row.querySelector('.playlist-row-sub').textContent = t('playlistSongCount', playlistSongCount(pl));
-}
-/* @end:updatePlaylistRowContent */
-
-/* @begin:renderPlaylistsList */
-
-
-// animate: true fades newly-created/newly-removed playlists in/out
-// (see the song-row-enter/song-row-exit pair renderSongList's diffed
-// render uses for the same purpose) instead of the whole list just
-// popping to its new state — pass this from the specific action that
-// added or removed a playlist (create/delete), not from routine
-// re-renders like a tab visit or a language change, so the animation
-// reads as a response to what the person just did rather than firing on
-// every page visit.
-function renderPlaylistsList(opts = {}) {
-  const { animate = false } = opts;
-  const listEl = document.getElementById('playlist-list');
-  const emptyEl = document.getElementById('playlists-empty-state');
-  emptyEl.textContent = t('playlistsEmptyState');
-
-  const ids = state.playlists.order.filter(id => state.playlists.byId[id]);
-  // Favorites is always pinned in (see loadPlaylists), so ids.length is
-  // never actually 0 — only count the user's own playlists when deciding
-  // whether to show the "no playlists yet" text below Favorites.
-  const ownCount = ids.filter(id => !state.playlists.byId[id].isFavorites).length;
-  const hasFavoritesPinned = ids.length > 0 && state.playlists.byId[ids[0]].isFavorites;
-  emptyEl.hidden = ownCount !== 0;
-  // When Favorites is the only playlist, the empty-state text sits right
-  // below it — use the tighter, divider-attached spacing instead of the
-  // large centered gap meant for a page with nothing in it at all.
-  emptyEl.classList.toggle('playlists-empty-state--pinned', ownCount === 0 && hasFavoritesPinned);
-
-  if (!animate || prefersReducedMotion()) {
-    // Plain rebuild — used for routine re-renders (tab visits, language
-    // change, import) where nothing is animating, so there's no reason to
-    // pay for the diff below.
-    listEl.innerHTML = '';
-    ids.forEach((id, index) => {
-      // Favorites is always pinned first (see loadPlaylists/createPlaylist),
-      // so a divider right after it visually separates it from the user's
-      // own playlists below — shown whether or not there are any yet, so it
-      // also sits between Favorites and the "no playlists yet" text.
-      if (index === 1 && hasFavoritesPinned) {
-        const divider = document.createElement('li');
-        divider.className = 'playlist-list-divider';
-        listEl.appendChild(divider);
-      }
-      listEl.appendChild(buildPlaylistRow(id, state.playlists.byId[id]));
-    });
-    // Only Favorites exists — the index===1 divider above never runs
-    // (there's no second item to trigger it), so add it here instead,
-    // right before the "no playlists yet" text.
-    if (ownCount === 0 && hasFavoritesPinned) {
-      const divider = document.createElement('li');
-      divider.className = 'playlist-list-divider';
-      listEl.appendChild(divider);
-    }
-    return;
-  }
-
-  // Diffed render: only the playlist actually being added or removed
-  // animates — every other row is reused in place (just its text
-  // refreshed) so it never flickers. Same approach as renderSongList's
-  // diffed render, keyed by playlist id instead of song id.
-  const existingRows = new Map();
-  Array.from(listEl.children).forEach(li => {
-    if (li.dataset.plId) existingRows.set(li.dataset.plId, li);
-  });
-
-  const fragment = document.createDocumentFragment();
-  const keptIds = new Set();
-
-  ids.forEach((id, index) => {
-    if (index === 1 && hasFavoritesPinned) {
-      const divider = document.createElement('li');
-      divider.className = 'playlist-list-divider';
-      fragment.appendChild(divider);
-    }
-    keptIds.add(id);
-    const pl = state.playlists.byId[id];
-    let li = existingRows.get(id);
-    if (li) {
-      // Already on screen — bring back from a leave-animation if this
-      // playlist reappears mid-fade (shouldn't normally happen, but
-      // mirrors renderSongList's same safeguard), and refresh its text.
-      cancelRowExit(li);
-      updatePlaylistRowContent(li, pl);
-    } else {
-      li = buildPlaylistRow(id, pl);
-      animateRowEnter(li);
-    }
-    fragment.appendChild(li); // detaches reused rows from listEl, leaving only dropped-out ones (and stale dividers) behind
-  });
-
-  if (ownCount === 0 && hasFavoritesPinned) {
-    const divider = document.createElement('li');
-    divider.className = 'playlist-list-divider';
-    fragment.appendChild(divider);
-  }
-
-  // Whatever's left in listEl now got deleted — fade it out and remove it
-  // once its animation finishes, instead of cutting it instantly.
-  existingRows.forEach((li, id) => {
-    if (keptIds.has(id) || li.dataset.state === 'exiting') return;
-    animateRowExit(li);
-  });
-
-  // Old dividers are cheap to just drop and recreate fresh above (they
-  // carry no content worth preserving), rather than diffing them too.
-  Array.from(listEl.children).forEach(li => {
-    if (!li.dataset.plId) li.remove();
-  });
-
-  // New order goes in ahead of anything still fading out, so the visible
-  // list reads top-to-bottom correctly while leaving rows finish
-  // underneath.
-  listEl.insertBefore(fragment, listEl.firstChild);
-}
-/* @end:renderPlaylistsList */
-
-/* @begin:bindPlaylistView */
-
-
-// ---------------------------------------------------------
-// Playlist-view page: songs inside one playlist
-// ---------------------------------------------------------
-function bindPlaylistView() {
-  document.getElementById('playlist-back-btn').addEventListener('click', () => history.back());
-
-  document.getElementById('playlist-menu-btn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    togglePlaylistMenu();
-  });
-
-  document.getElementById('playlist-done-btn').addEventListener('click', (e) => {
-    e.stopPropagation();
-    setPlaylistEditMode(false);
-  });
-
-  document.addEventListener('click', () => closePlaylistMenu());
-
-  // Drag-to-reorder (pointer events cover touch + mouse). Only active
-  // while playlistEditMode is on; see renderPlaylistView for handle setup.
-  document.addEventListener('pointermove', onPlaylistDragMove);
-  document.addEventListener('pointerup', onPlaylistDragEnd);
-  document.addEventListener('pointercancel', onPlaylistDragEnd);
-}
-/* @end:bindPlaylistView */
-
-/* @begin:togglePlaylistMenu */
-function togglePlaylistMenu() {
-  playlistMenuOpen ? closePlaylistMenu() : openPlaylistMenu();
-}
-/* @end:togglePlaylistMenu */
-
-/* @begin:openPlaylistMenu */
-function openPlaylistMenu() {
-  const pl = getPlaylist(state.activePlaylistId);
-  if (!pl) return;
-  closePlaylistMenu();
-  const btn = document.getElementById('playlist-menu-btn');
-  const wrap = document.createElement('div');
-  wrap.className = 'kebab-dropdown';
-  wrap.id = 'playlist-kebab-dropdown';
-  wrap.innerHTML = `
-    <button type="button" id="kebab-add-songs"><svg data-icon="plus" viewBox="0 0 24 24"></svg>${escapeHtml(t('addSongsTitle'))}</button>
-    <button type="button" id="kebab-edit"><svg data-icon="${playlistEditMode ? 'check' : 'pencil'}" viewBox="0 0 24 24"></svg>${escapeHtml(playlistEditMode ? t('doneBtn') : t('editBtn'))}</button>
-    ${pl.isFavorites ? '' : `
-    <button type="button" id="kebab-delete" class="is-danger"><svg data-icon="trash" viewBox="0 0 24 24"></svg>${escapeHtml(t('menuDelete'))}</button>
-    `}
-  `;
-  btn.parentElement.style.position = 'relative';
-  btn.parentElement.appendChild(wrap);
-  initIcons(wrap);
-  playlistMenuOpen = true;
-
-  wrap.querySelector('#kebab-add-songs').addEventListener('click', (e) => {
-    e.stopPropagation();
-    closePlaylistMenu();
-    openAddSongsModal(state.activePlaylistId);
-  });
-  wrap.querySelector('#kebab-edit').addEventListener('click', (e) => {
-    e.stopPropagation();
-    closePlaylistMenu();
-    setPlaylistEditMode(!playlistEditMode);
-  });
-  const deleteBtn = wrap.querySelector('#kebab-delete');
-  if (deleteBtn) deleteBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    closePlaylistMenu();
-    confirmDeletePlaylist(state.activePlaylistId);
-  });
-  wrap.addEventListener('click', (e) => e.stopPropagation());
-}
-/* @end:openPlaylistMenu */
-
-/* @begin:closePlaylistMenu */
-function closePlaylistMenu() {
-  const wrap = document.getElementById('playlist-kebab-dropdown');
-  playlistMenuOpen = false;
-  if (!wrap) return;
-  if (prefersReducedMotion()) { wrap.remove(); return; }
-  // Free the id immediately (rather than waiting for the exit animation to
-  // finish) so a fast re-open — which looks up this same id — never
-  // collides with the copy that's still fading out underneath it.
-  wrap.removeAttribute('id');
-  wrap.classList.add('kebab-dropdown-exit');
-  wrap.addEventListener('animationend', () => wrap.remove(), { once: true });
-}
-/* @end:closePlaylistMenu */
-
-/* @begin:setPlaylistEditMode */
-function setPlaylistEditMode(on) {
-  // Already in the requested state — nothing to actually change. Without
-  // this, openPlaylist()'s unconditional setPlaylistEditMode(false) (to
-  // guarantee every playlist opens fresh, not mid-edit) would replay the
-  // Finish-pill/title-swap/row-handle animations on every single ordinary
-  // open, not just the ones actually leaving edit mode.
-  if (playlistEditMode === on) return;
-
-  // Leaving edit mode commits any pending title edit first, so Done
-  // (or backing out) always saves rather than silently discarding it.
-  if (playlistEditMode && !on) commitPlaylistTitleEdit();
-
-  playlistEditMode = on;
-  const listEl = document.getElementById('playlist-song-list');
-  listEl.classList.toggle('is-editing', on);
-
-  // The drag-handle/remove-button (entering) and queue-index (leaving)
-  // swap via a plain CSS display toggle above — necessary to keep the
-  // row width/alignment stable (see the big comment on .song-row-with-
-  // remove in style.css), but on its own that reads as an abrupt pop
-  // rather than a transition. Reuse the same fade-in the song list
-  // already uses for newly-appeared rows on whichever set just became
-  // visible, so entering/exiting edit mode reads as one smooth change
-  // instead of a hard cut.
-  if (!prefersReducedMotion()) {
-    const justShown = on
-      ? listEl.querySelectorAll('.drag-handle, .song-row-remove')
-      : listEl.querySelectorAll('.queue-index');
-    justShown.forEach(el => {
-      el.classList.remove('song-row-enter');
-      void el.offsetWidth; // restart the animation even if it's mid-run from a fast toggle
-      el.classList.add('song-row-enter');
-      el.addEventListener('animationend', function onEnd() {
-        el.classList.remove('song-row-enter');
-        el.removeEventListener('animationend', onEnd);
-      }, { once: true });
-    });
-  }
-
-  const doneBtn = document.getElementById('playlist-done-btn');
-  doneBtn.textContent = t('doneBtn');
-  showOrHidePillDone(doneBtn, on);
-
-  // If the three-dot menu happens to be open while edit mode changes out
-  // from under it (e.g. the person hits the top "Finish" button without
-  // closing the still-open kebab menu first), its "Edit"/"Done" row was
-  // built from playlistEditMode at open time and is now stale — both its
-  // label and icon would keep showing the old state, AND worse, tapping
-  // it reads the (already-updated) live playlistEditMode variable, so it
-  // would silently do the opposite of what it displays (e.g. show "Done"
-  // but actually re-enter edit mode). Refresh it in place so it always
-  // matches reality.
-  const kebabEditBtn = document.getElementById('kebab-edit');
-  if (kebabEditBtn) {
-    kebabEditBtn.innerHTML = `<svg data-icon="${on ? 'check' : 'pencil'}" viewBox="0 0 24 24"></svg>${escapeHtml(on ? t('doneBtn') : t('editBtn'))}`;
-    initIcons(kebabEditBtn);
-  }
-
-  renderPlaylistTitle({ animateSwap: true });
-}
-/* @end:setPlaylistEditMode */
-
-/* @begin:showOrHidePillDone */
-
-
-// The [hidden] attribute maps straight to display:none, which can't be
-// transitioned — so on its own, toggling `.hidden` makes the Finish pill
-// just pop in/out instead of appearing/disappearing smoothly. This
-// animates the button in on show, and defers actually hiding it on the
-// way out until the fade-out animation has finished playing.
-function showOrHidePillDone(btn, show) {
-  btn.classList.remove('is-entering', 'is-exiting');
-  if (prefersReducedMotion()) {
-    btn.hidden = !show;
-    return;
-  }
-  if (show) {
-    btn.hidden = false;
-    void btn.offsetWidth; // restart the animation even if a previous run is still settling
-    btn.classList.add('is-entering');
-    btn.addEventListener('animationend', function onEnd() {
-      btn.classList.remove('is-entering');
-      btn.removeEventListener('animationend', onEnd);
-    }, { once: true });
-  } else {
-    btn.classList.add('is-exiting');
-    btn.addEventListener('animationend', function onEnd() {
-      btn.classList.remove('is-exiting');
-      btn.hidden = true;
-      btn.removeEventListener('animationend', onEnd);
-    }, { once: true });
-  }
-}
-/* @end:showOrHidePillDone */
-
-/* @begin:renderPlaylistTitle */
-
-
-// Renders pv-title as either a static heading (normal browsing) or an
-// inline text input (edit mode) — the "rename" affordance IS the title
-// itself while editing, rather than a separate menu item + popup.
-// animateSwap: true fades the swap between the two (including the
-// input's edit-mode underline appearing/disappearing) instead of it
-// popping instantly — pass this only from the actual edit-mode toggle
-// (setPlaylistEditMode), not from routine re-renders (adding a song,
-// reopening the playlist, a language change) where the mode itself
-// isn't changing and nothing should animate.
-function renderPlaylistTitle(opts = {}) {
-  const { animateSwap = false } = opts;
-  const pl = getPlaylist(state.activePlaylistId);
-  if (!pl) return;
-  const titleEl = document.getElementById('pv-title');
-
-  if (playlistEditMode && !pl.isFavorites) {
-    titleEl.innerHTML = '';
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.id = 'pv-title-input';
-    input.className = 'pv-title-input';
-    input.maxLength = 60;
-    input.autocomplete = 'off';
-    input.value = pl.name;
-    input.addEventListener('click', (e) => e.stopPropagation());
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
-    });
-    input.addEventListener('blur', () => commitPlaylistTitleEdit());
-    titleEl.appendChild(input);
-  } else {
-    titleEl.textContent = playlistDisplayName(pl);
-  }
-
-  if (animateSwap && !prefersReducedMotion()) {
-    titleEl.classList.remove('pv-title-swap');
-    void titleEl.offsetWidth;
-    titleEl.classList.add('pv-title-swap');
-    titleEl.addEventListener('animationend', function onEnd() {
-      titleEl.classList.remove('pv-title-swap');
-      titleEl.removeEventListener('animationend', onEnd);
-    }, { once: true });
-  }
-}
-/* @end:renderPlaylistTitle */
-
-/* @begin:commitPlaylistTitleEdit */
-function commitPlaylistTitleEdit() {
-  const pl = getPlaylist(state.activePlaylistId);
-  const input = document.getElementById('pv-title-input');
-  if (!pl || !input || pl.isFavorites) return;
-  const name = input.value.trim();
-  if (name && name !== pl.name) {
-    renamePlaylist(pl.id, name);
-    if (state.currentPage === 'playlists') renderPlaylistsList();
-  }
-}
-/* @end:commitPlaylistTitleEdit */
-
-/* @begin:openPlaylist */
-function openPlaylist(id, opts = {}) {
-  const { pushHistory = true } = opts;
-  const pl = getPlaylist(id);
-  if (!pl) return;
-  state.activePlaylistId = id;
-  setPlaylistEditMode(false); // always open a playlist fresh, not mid-edit
-  renderPlaylistView();
-  showPage('playlist-view', { resetScroll: true });
-  if (pushHistory) {
-    pushNavState({ page: 'playlist-view', playlistId: id });
-  }
-
-  // Startup only loads the selected song database. A playlist can still
-  // contain references to databases used on an earlier session, so hydrate
-  // those sources only when this playlist actually needs them. This keeps
-  // startup lean without making cross-database Favorites/playlists lose
-  // rows after a reload.
-  const missingSourceKeys = Array.from(new Set(pl.songs
-    .map(ref => ref.sourceKey)
-    .filter(key => DB_SOURCES[key] && state.sources[key] && !state.sources[key].loaded)));
-  if (missingSourceKeys.length) {
-    Promise.all(missingSourceKeys.map(loadSongDataFor)).then(() => {
-      if (state.activePlaylistId === id && state.currentPage === 'playlist-view') renderPlaylistView();
-    });
-  }
-}
-/* @end:openPlaylist */
-
-/* @begin:renderPlaylistView */
-
-
-// animate: true fades newly-added songs in (see the song-row-enter/exit
-// pair renderSongList's and renderPlaylistsList's diffed renders use for
-// the same purpose) instead of the new row just popping straight into
-// place. Pass this from the specific action that added a song (the Add
-// Songs modal), not from routine re-renders (opening the playlist, a
-// drag reorder finishing, a language change) where nothing new actually
-// entered the list.
-function renderPlaylistView(opts = {}) {
-  const { animate = false } = opts;
-  const pl = getPlaylist(state.activePlaylistId);
-  const listEl = document.getElementById('playlist-song-list');
-  const emptyEl = document.getElementById('playlist-view-empty-state');
-  if (!pl) return;
-
-  document.getElementById('pv-count').textContent = t('playlistSongCount', playlistSongCount(pl));
-  emptyEl.textContent = pl.isFavorites ? t('playlistViewEmptyStateFavorites') : t('playlistViewEmptyState');
-  emptyEl.classList.toggle('empty-state--favorites', pl.isFavorites);
-
-  // Snapshot which songs were already on screen before the rebuild below,
-  // so a song that's actually new to the list can be told apart from one
-  // that was already there (which should just re-settle with no fade).
-  const prevKeys = animate
-    ? new Set(Array.from(listEl.children)
-        .filter(li => li.dataset && li.dataset.sourceKey)
-        .map(li => `${li.dataset.sourceKey}:${li.dataset.songId}`))
-    : null;
-
-  listEl.innerHTML = '';
-  const resolved = pl.songs
-    .map(ref => ({ ref, song: findSongByRef(ref.sourceKey, ref.songId) }))
-    .filter(x => x.song);
-  // If references exist but their lazy source is still loading, don't flash
-  // a false "playlist is empty" message for a moment.
-  emptyEl.hidden = pl.songs.length !== 0 || resolved.length !== 0;
-
-  resolved.forEach(({ ref, song }, index) => {
-    const li = document.createElement('li');
-    li.className = 'song-row-with-remove';
-    li.dataset.sourceKey = ref.sourceKey;
-    li.dataset.songId = song.id;
-
-    const queueIndex = document.createElement('span');
-    queueIndex.className = 'queue-index';
-    queueIndex.textContent = String(index + 1);
-    queueIndex.setAttribute('aria-hidden', 'true');
-    li.appendChild(queueIndex);
-
-    const handle = document.createElement('button');
-    handle.type = 'button';
-    handle.className = 'drag-handle';
-    handle.setAttribute('aria-label', t('reorderHandle'));
-    handle.innerHTML = '<svg data-icon="menu-kebab" viewBox="0 0 24 24" style="transform:rotate(90deg)"></svg>';
-    handle.addEventListener('pointerdown', (e) => onPlaylistDragStart(e, li));
-
-    const row = document.createElement('button');
-    row.className = 'song-row';
-    // Some sources' songs have no number (see DB_SOURCES' hasNumbers) —
-    // drop the badge entirely for those rather than show "undefined".
-    const hasNumbers = sourceHasSongNumbers(ref.sourceKey);
-    const subtitle = getSongListSubtitle(song);
-    row.innerHTML = `
-      ${hasNumbers ? `<span class="song-badge">${song.number}</span>` : ''}
-      <span class="song-row-text">
-        <span class="song-row-title">${escapeHtml(song.title)}</span>
-        ${subtitle ? `<span class="song-row-sub">${escapeHtml(subtitle)}</span>` : ''}
-      </span>
-    `;
-    row.addEventListener('click', () => { if (!playlistEditMode) openSong(song, { sourceKey: ref.sourceKey, playlistId: pl.id }); });
-
-    const removeBtn = document.createElement('button');
-    removeBtn.type = 'button';
-    removeBtn.className = 'song-row-remove';
-    removeBtn.setAttribute('aria-label', t('removeFromPlaylist'));
-    removeBtn.innerHTML = '<svg data-icon="close" viewBox="0 0 24 24"></svg>';
-    removeBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      // Optimistically remove from the UI right away, but hold off on
-      // persisting it — a mistaken tap here (no confirm dialog, on
-      // purpose, since this happens often) is only one "Undo" tap away
-      // from being fixed for the next few seconds.
-      const originalIndex = pl.songs.findIndex(r => r.sourceKey === ref.sourceKey && r.songId === ref.songId);
-      pl.songs = pl.songs.filter(r => !(r.sourceKey === ref.sourceKey && r.songId === ref.songId));
-      renderPlaylistView();
-      if (pl.isFavorites && state.activeSong && state.activeSong.id === ref.songId) updateFavoriteButtonUI();
-
-      showToast(t('toastSongRemoved'), {
-        label: t('undoBtn'),
-        onAction: () => {
-          // Put it back where it was, not just at the end.
-          const idx = Math.min(originalIndex, pl.songs.length);
-          pl.songs.splice(idx, 0, ref);
-          renderPlaylistView();
-          if (pl.isFavorites && state.activeSong && state.activeSong.id === ref.songId) updateFavoriteButtonUI();
-        },
-        onCommit: () => persistPlaylists(),
-      }, 4000);
-    });
-
-    li.appendChild(handle);
-    li.appendChild(row);
-    li.appendChild(removeBtn);
-
-    if (animate && !prefersReducedMotion() && !prevKeys.has(`${ref.sourceKey}:${song.id}`)) {
-      animateRowEnter(li);
-    }
-
-    listEl.appendChild(li);
-    initIcons(li);
-  });
-
-  // Re-apply edit-mode class/label (keeps Edit/Done in sync with language
-  // changes) without re-running the commit-on-exit logic in
-  // setPlaylistEditMode, since we're not actually toggling anything here.
-  document.getElementById('playlist-song-list').classList.toggle('is-editing', playlistEditMode);
-  const doneBtn = document.getElementById('playlist-done-btn');
-  doneBtn.hidden = !playlistEditMode;
-  doneBtn.textContent = t('doneBtn');
-  renderPlaylistTitle();
-}
-/* @end:renderPlaylistView */
-
-/* @begin:onPlaylistDragStart */
-function onPlaylistDragStart(e, li) {
-  if (!playlistEditMode) return;
-  dragLi = li;
-  dragStartY = e.clientY;
-  li.classList.add('is-dragging');
-  // Lift off the list with a small spring pop (same overshoot curve as
-  // every other press interaction) rather than the row just starting to
-  // track the finger flat — this is what sells "picking it up" before
-  // the drag itself takes over.
-  li.style.transition = 'transform .18s var(--press-ease)';
-  li.style.transform = 'scale(1.035)';
-  try { e.target.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-  e.preventDefault();
-}
-/* @end:onPlaylistDragStart */
-
-/* @begin:flipReorderedSiblings */
-
-
-// FLIP-animates every sibling row that just shifted position (because the
-// dragged row was inserted before/after it) from where it visually was to
-// where it now sits, on the same overshoot spring used for a picked-up
-// item settling into place — instead of the reorder just cutting straight
-// to the new layout, which is what made this feel like rows snapping
-// rather than sliding out of the way. beforeRects is a Map<element,
-// DOMRect> captured immediately before the DOM reorder that triggered
-// this call; dragLi is excluded since its own motion is driven directly
-// by the pointer, not this spring.
-// A row may still be part-way through an earlier slide when the next
-// reorder happens (a fast drag). Its slide is cleared first so its natural
-// position can be measured, then the new slide starts from where the row
-// visually was; otherwise it would jump.
-function flipReorderedSiblings(listEl, dragLi, beforeRects) {
-  Array.from(listEl.children).forEach(child => {
-    if (child === dragLi) return;
-    const before = beforeRects.get(child);
-    if (!before) return;
-    if (child._reorderCleanup) {
-      child.removeEventListener('transitionend', child._reorderCleanup);
-      child._reorderCleanup = null;
-    }
-    child.style.transition = 'none';
-    child.style.transform = '';
-    const after = child.getBoundingClientRect(); // natural position, no slide applied
-    const deltaY = before.top - after.top;
-    if (Math.abs(deltaY) < 1) { child.style.transition = ''; return; } // didn't actually move — nothing to animate
-    child.style.transform = `translateY(${deltaY}px)`;
-    void child.offsetWidth; // force the browser to register the start position before animating away from it
-    child.style.transition = 'transform .38s var(--press-ease)';
-    requestAnimationFrame(() => { child.style.transform = ''; });
-    const cleanup = (ev) => {
-      if (ev && ev.propertyName && ev.propertyName !== 'transform') return;
-      child.style.transition = '';
-      child.removeEventListener('transitionend', cleanup);
-      child._reorderCleanup = null;
-    };
-    child._reorderCleanup = cleanup;
-    child.addEventListener('transitionend', cleanup);
-  });
-}
-/* @end:flipReorderedSiblings */
-
-/* @begin:onPlaylistDragMove */
-// Moves the dragged row to a new place in the list without it moving on
-// screen: its slot changes, so the translate that follows the finger is
-// recomputed from where the row visually is. (It used to be reset to 0,
-// which made the row jump by up to half a row at every reorder.)
-function moveDraggedRow(listEl, referenceNode, pointerY) {
-  const rect = dragLi.getBoundingClientRect();
-  const visualCenter = rect.top + rect.height / 2; // scale grows around the centre, so the centre is stable
-  const beforeRects = new Map();
-  Array.from(listEl.children).forEach(c => { if (c !== dragLi) beforeRects.set(c, c.getBoundingClientRect()); });
-  listEl.insertBefore(dragLi, referenceNode);
-  dragLi.style.transition = 'none';
-  dragLi.style.transform = 'none';
-  const natural = dragLi.getBoundingClientRect(); // its new slot, no offset applied
-  const dy = visualCenter - (natural.top + natural.height / 2);
-  dragLi.style.transform = `translateY(${dy}px) scale(1.035)`;
-  dragStartY = pointerY - dy; // later moves keep tracking the finger from here
-  flipReorderedSiblings(listEl, dragLi, beforeRects);
-}
-
-function onPlaylistDragMove(e) {
-  if (!dragLi) return;
-  const dy = e.clientY - dragStartY;
-  dragLi.style.transition = 'none'; // direct 1:1 finger tracking — no lag while actually dragging
-  dragLi.style.transform = `translateY(${dy}px) scale(1.035)`;
-
-  const listEl = document.getElementById('playlist-song-list');
-  const dragRect = dragLi.getBoundingClientRect();
-  const dragCenter = dragRect.top + dragRect.height / 2;
-
-  for (const sib of Array.from(listEl.children)) {
-    if (sib === dragLi) continue;
-    const sRect = sib.getBoundingClientRect();
-    const sCenter = sRect.top + sRect.height / 2;
-    const dragIsBeforeSib = !!(dragLi.compareDocumentPosition(sib) & Node.DOCUMENT_POSITION_FOLLOWING);
-    if (dragIsBeforeSib && dragCenter > sCenter) {
-      moveDraggedRow(listEl, sib.nextSibling, e.clientY);
-      break;
-    }
-    if (!dragIsBeforeSib && dragCenter < sCenter) {
-      moveDraggedRow(listEl, sib, e.clientY);
-      break;
-    }
-  }
-}
-/* @end:onPlaylistDragMove */
-
-/* @begin:onPlaylistDragEnd */
-function onPlaylistDragEnd() {
-  if (!dragLi) return;
-  const li = dragLi;
-  dragLi = null;
-  // Drop with the same overshoot spring the pickup used, instead of
-  // snapping straight to rest — the lift scale eases back to 1 at the
-  // same time as any residual translateY resolves to 0.
-  li.style.transition = 'transform .32s var(--press-ease)';
-  li.style.transform = 'translateY(0) scale(1)';
-  const cleanup = (ev) => {
-    if (ev && ev.propertyName !== 'transform') return;
-    li.style.transition = '';
-    li.style.transform = '';
-    li.removeEventListener('transitionend', cleanup);
-    li._dropCleanup = null;
-  };
-  if (li._dropCleanup) li.removeEventListener('transitionend', li._dropCleanup);
-  li._dropCleanup = cleanup;
-  li.addEventListener('transitionend', cleanup);
-  li.classList.remove('is-dragging');
-  commitPlaylistOrderFromDom();
-  // Refresh the small queue-position numbers in place. Rebuilding the whole
-  // list here (as this used to) threw away the row that was playing its drop
-  // animation, so it flickered instead of settling.
-  Array.from(document.getElementById('playlist-song-list').children).forEach((row, i) => {
-    const queueIndex = row.querySelector('.queue-index');
-    if (queueIndex) queueIndex.textContent = String(i + 1);
-  });
-}
-/* @end:onPlaylistDragEnd */
-
-/* @begin:commitPlaylistOrderFromDom */
-function commitPlaylistOrderFromDom() {
-  const pl = getPlaylist(state.activePlaylistId);
-  if (!pl) return;
-  const listEl = document.getElementById('playlist-song-list');
-  const newOrder = Array.from(listEl.children).map(li => ({
-    sourceKey: li.dataset.sourceKey,
-    songId: li.dataset.songId,
-  }));
-  // songId in the dataset is always a string; match loosely so numeric ids still line up.
-  pl.songs = newOrder
-    .map(ref => pl.songs.find(s => s.sourceKey === ref.sourceKey && String(s.songId) === String(ref.songId)))
-    .filter(Boolean);
-  persistPlaylists();
-}
-/* @end:commitPlaylistOrderFromDom */
-
-/* @begin:openModal */
-
 
 // ---------------------------------------------------------
 // Shared modal shell
@@ -4091,6 +2874,7 @@ function commitPlaylistOrderFromDom() {
 // This one overlay/card pair is reused for every modal in the app (Add
 // Songs, rename/create playlist, etc.) — see bindModalShell() below.
 function openModal(title, bodyEl, options = {}) {
+  document.querySelector('#modal-body .windowed-list')?.songWindow?.close();
   const overlay = document.getElementById('modal-overlay');
   if (!overlay.contains(document.activeElement)) overlay._returnFocus = document.activeElement;
   document.getElementById('modal-title').textContent = title;
@@ -4176,7 +2960,6 @@ function openModal(title, bodyEl, options = {}) {
   initIcons(overlay);
   if (card) card.focus({ preventScroll: true });
 }
-/* @end:openModal */
 
 function openChoiceModal(title, choices, selected, onChoose) {
   const list = document.createElement('ul');
@@ -4206,7 +2989,6 @@ function openChoiceModal(title, choices, selected, onChoose) {
   openModal(title, list);
 }
 
-/* @begin:restoreModalFocus */
 function restoreModalFocus(overlay) {
   const target = overlay._returnFocus;
   overlay._returnFocus = null;
@@ -4217,9 +2999,7 @@ function restoreModalFocus(overlay) {
   if (ownerPage && ownerPage.dataset.page !== state.currentPage) return;
   target.focus({ preventScroll: true });
 }
-/* @end:restoreModalFocus */
 
-/* @begin:closeModal */
 function resetModalKeyboardGeometry(overlay) {
   overlay.style.height = '';
   overlay.style.top = '';
@@ -4233,6 +3013,7 @@ function resetModalKeyboardGeometry(overlay) {
 }
 
 function closeModal({ immediate = false } = {}) {
+  document.querySelector('#modal-body .windowed-list')?.songWindow?.close();
   const overlay = document.getElementById('modal-overlay');
   if (overlay.hidden) return;
   if (typeof overlay._onClose === 'function') {
@@ -4288,9 +3069,7 @@ function closeModal({ immediate = false } = {}) {
   // animations or the element loses its rendering surface mid-transition.
   overlay._closeTimer = setTimeout(() => cleanup(), 320);
 }
-/* @end:closeModal */
 
-/* @begin:bindModalShell */
 function bindModalShell() {
   document.getElementById('modal-close-btn').addEventListener('click', closeModal);
   document.getElementById('modal-overlay').addEventListener('click', (e) => {
@@ -4321,9 +3100,7 @@ function bindModalShell() {
   });
   initViewportSync();
 }
-/* @end:bindModalShell */
 
-/* @begin:modalBaseViewportHeight */
 // The height a dialog is laid out against: the keyboard-free viewport.
 // A dialog opened while the on-screen keyboard is still up (for example the
 // search settings button tapped while typing in the search box) used to be
@@ -4337,9 +3114,7 @@ function modalBaseViewportHeight() {
   const keyboardUp = !!vv && vv.scale <= 1.01 && ngwNormalViewportHeight - current > 120;
   return { height: keyboardUp ? ngwNormalViewportHeight : current, top: keyboardUp || !vv ? 0 : vv.offsetTop };
 }
-/* @end:modalBaseViewportHeight */
 
-/* @begin:anchorModalOverlay */
 // Fixes the overlay (and the card's height limit) to one height so the dialog
 // does not re-centre while the keyboard slides in and out.
 function anchorModalOverlay(overlay, { height, top }) {
@@ -4348,9 +3123,7 @@ function anchorModalOverlay(overlay, { height, top }) {
   overlay.style.setProperty('--modal-height-limit', `${Math.floor(Math.min(height * .78, height - 32))}px`);
   overlay.style.top = `${Math.round(top)}px`;
 }
-/* @end:anchorModalOverlay */
 
-/* @begin:initViewportSync */
 // A phone keyboard changes visualViewport.height repeatedly while sliding in.
 // The modal overlay is anchored at its original size when opened, rather
 // than recentering on each resize. Only a small, eased compositor translate
@@ -4420,9 +3193,7 @@ function initViewportSync() {
   // Orientation changes establish a new keyboard-free baseline.
   window.addEventListener('orientationchange', () => { normalHeight = vv.height; ngwNormalViewportHeight = normalHeight; schedule(); });
 }
-/* @end:initViewportSync */
 
-/* @begin:focusModalInput */
 // Wait for the popup opening motion to settle. The viewport controller
 // shifts the *card* only if the keyboard obscures its input; do not call
 // scrollIntoView(), which makes Android jump the underlying layout.
@@ -4434,10 +3205,6 @@ function focusModalInput(input, delay = 360) {
     input.focus({ preventScroll: true });
   }, prefersReducedMotion() ? 0 : delay);
 }
-/* @end:focusModalInput */
-
-/* @begin:playlistNameForm */
-
 
 // ---------------------------------------------------------
 // Create / rename playlist modal
@@ -4469,124 +3236,6 @@ function playlistNameForm(initialValue, onSave) {
   focusModalInput(input);
   return wrap;
 }
-/* @end:playlistNameForm */
-
-/* @begin:promptCreatePlaylist */
-function promptCreatePlaylist(onCreated) {
-  const form = playlistNameForm('', (name) => {
-    const id = createPlaylist(name);
-    closeModal();
-    showToast(t('toastPlaylistCreated'));
-    if (state.currentPage === 'playlists') renderPlaylistsList({ animate: true });
-    if (onCreated) onCreated(id);
-  });
-  openModal(t('newPlaylistTitle'), form);
-}
-/* @end:promptCreatePlaylist */
-
-/* @begin:confirmDeletePlaylist */
-function confirmDeletePlaylist(id) {
-  const pl = getPlaylist(id);
-  if (!pl) return;
-  const wrap = document.createElement('div');
-  const p = document.createElement('p');
-  p.className = 'modal-hint';
-  p.style.marginTop = '0';
-  p.textContent = t('deletePlaylistConfirm', playlistDisplayName(pl));
-  const actions = document.createElement('div');
-  actions.className = 'modal-actions';
-  actions.innerHTML = `
-    <button type="button" class="btn-secondary" id="delete-cancel"></button>
-    <button type="button" class="btn-primary btn-danger" id="delete-confirm"></button>
-  `;
-  wrap.appendChild(p);
-  wrap.appendChild(actions);
-  actions.querySelector('#delete-cancel').textContent = t('cancelBtn');
-  actions.querySelector('#delete-confirm').textContent = t('deleteBtn');
-
-  actions.querySelector('#delete-cancel').addEventListener('click', closeModal);
-  actions.querySelector('#delete-confirm').addEventListener('click', () => {
-    deletePlaylist(id);
-    closeModal();
-    showToast(t('toastPlaylistDeleted'));
-    if (state.activePlaylistId === id) {
-      state.activePlaylistId = null;
-      history.back();
-    }
-    if (state.currentPage === 'playlists') renderPlaylistsList({ animate: true });
-  });
-
-  openModal(t('deletePlaylistTitle'), wrap);
-}
-/* @end:confirmDeletePlaylist */
-
-/* @begin:openAddToPlaylistModal */
-
-
-// ---------------------------------------------------------
-// "Add to playlist" modal — opened from inside a song. Lists every
-// playlist (Favorites first) as a toggleable checklist, plus a row to
-// create a brand-new playlist and add the song to it in one step.
-// ---------------------------------------------------------
-function openAddToPlaylistModal(sourceKey, songId) {
-  const wrap = document.createElement('div');
-  const list = document.createElement('ul');
-  list.className = 'checklist';
-  wrap.appendChild(list);
-
-  const renderItems = () => {
-    list.innerHTML = '';
-    // Favorites is deliberately excluded here: it already has its own
-    // dedicated heart button right on this same song page (see
-    // #sv-favorite-btn), so offering a second way to do the same thing
-    // from inside this "add to a playlist" picker is redundant — and
-    // worse, easy to mix up with an actual playlist since it renders in
-    // the same list. This modal is only ever opened from that song-page
-    // "+" button (see openAddToPlaylistModal's call sites), so filtering
-    // it out here doesn't affect Favorites anywhere else in the app.
-    state.playlists.order.filter(id => state.playlists.byId[id] && !state.playlists.byId[id].isFavorites).forEach(id => {
-      const pl = state.playlists.byId[id];
-      const inIt = isSongInPlaylist(id, sourceKey, songId);
-      const li = document.createElement('li');
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'checklist-item' + (pl.isFavorites ? ' is-favorites' : '');
-      item.setAttribute('aria-pressed', String(inIt));
-      item.innerHTML = `
-        <span class="checklist-item-icon"><svg data-icon="${pl.isFavorites ? 'heart-filled' : 'nav-playlist'}" viewBox="0 0 24 24"></svg></span>
-        <span style="flex:1">${escapeHtml(playlistDisplayName(pl))}</span>
-        <span class="checklist-check"><svg data-icon="check" viewBox="0 0 24 24"></svg></span>
-      `;
-      item.addEventListener('click', () => {
-        toggleSongInPlaylist(id, sourceKey, songId);
-        if (id === 'favorites') updateFavoriteButtonUI();
-        renderItems();
-      });
-      li.appendChild(item);
-      list.appendChild(li);
-    });
-    initIcons(list);
-  };
-  renderItems();
-
-  const newRow = document.createElement('button');
-  newRow.type = 'button';
-  newRow.className = 'modal-new-playlist-row';
-  newRow.innerHTML = `<svg data-icon="plus" viewBox="0 0 24 24"></svg><span>${escapeHtml(t('newPlaylistTitle'))}</span>`;
-  newRow.addEventListener('click', () => {
-    promptCreatePlaylist((id) => {
-      addSongToPlaylist(id, sourceKey, songId);
-      openAddToPlaylistModal(sourceKey, songId); // reopen this modal with the new playlist checked
-    });
-  });
-  wrap.appendChild(newRow);
-
-  openModal(t('addToPlaylistTitle'), wrap);
-}
-/* @end:openAddToPlaylistModal */
-
-/* @begin:openDbPickerModal */
-
 
 // ---------------------------------------------------------
 // Database picker (Settings → Song database) — a popup rather than a
@@ -4707,10 +3356,6 @@ function openDbPickerModal() {
   openModal(t('dbPickerTitle'), wrap);
   positionSegToggleThumb(tabs, { instant: true });
 }
-/* @end:openDbPickerModal */
-
-/* @begin:buildLabelEditor */
-
 
 // ---------------------------------------------------------
 // Labels UI — a reusable "chips you can remove + a text input with live
@@ -4918,10 +3563,6 @@ function buildLabelEditor({ getLabels, addLabel, removeLabel, suggestionSourceKe
   renderSuggestions();
   return wrap;
 }
-/* @end:buildLabelEditor */
-
-/* @begin:renderSongViewLabels */
-
 
 // Renders (or re-renders) the label chips + "Edit labels" affix on the
 // song-view page — called from openSong() initially, and again from
@@ -4939,10 +3580,6 @@ function renderSongViewLabels(sourceKey, song) {
   labelsEl.hidden = !labels.length;
   labelsEl.innerHTML = labels.map(l => `<span class="sv-label-chip">${escapeHtml(labelDisplayText(l))}</span>`).join('');
 }
-/* @end:renderSongViewLabels */
-
-/* @begin:openEditLabelsModal */
-
 
 // Applies to ANY song — official or user — since labels are entirely a
 // personal, on-device layer (see the "Labels" data-layer section) that
@@ -4964,10 +3601,6 @@ function openEditLabelsModal(sourceKey, songId) {
   });
   openModal(t('labelsEditTitle'), wrap);
 }
-/* @end:openEditLabelsModal */
-
-/* @begin:songSourceFilePath */
-
 
 // ---------------------------------------------------------
 // Song info modal — Developer options only (see state.devUnlocked /
@@ -4990,9 +3623,7 @@ function songSourceFilePath(sourceKey, song) {
     return null;
   }
 }
-/* @end:songSourceFilePath */
 
-/* @begin:buildInfoRow */
 function buildInfoRow(label, value) {
   const row = document.createElement('div');
   row.className = 'info-row';
@@ -5005,9 +3636,7 @@ function buildInfoRow(label, value) {
   row.querySelector('.info-row-value').textContent = value;
   return row;
 }
-/* @end:buildInfoRow */
 
-/* @begin:openSongInfoModal */
 function openSongInfoModal(sourceKey, song) {
   if (!song) return;
   const isUserSong = sourceKey === 'user';
@@ -5030,10 +3659,6 @@ function openSongInfoModal(sourceKey, song) {
   }
   openModal(t('infoModalTitle'), wrap);
 }
-/* @end:openSongInfoModal */
-
-/* @begin:animateWrapHeightTo */
-
 
 // ---------------------------------------------------------
 // "Add songs" modal — opened from inside a playlist. Lets the person
@@ -5074,140 +3699,6 @@ function animateWrapHeightTo(el, targetHeight, fromHeight) {
   el._heightTransitionCleanup = cleanup;
   el.addEventListener('transitionend', cleanup);
 }
-/* @end:animateWrapHeightTo */
-
-/* @begin:openAddSongsModal */
-function openAddSongsModal(playlistId) {
-  const wrap = document.createElement('div');
-  const searchWrap = document.createElement('div');
-  searchWrap.className = 'search-bar modal-search';
-  searchWrap.innerHTML = `
-    <svg class="search-icon" data-icon="search" viewBox="0 0 24 24" aria-hidden="true"></svg>
-    <input type="search" id="add-songs-search" class="search-field" inputmode="search" autocomplete="off">
-  `;
-  // listWrap clips and height-animates around the list (see
-  // animateWrapHeightTo) — the list itself is left free to just hold rows,
-  // same as every other checklist/song list in the app.
-  const listWrap = document.createElement('div');
-  listWrap.className = 'add-songs-list-wrap';
-  const list = document.createElement('ul');
-  list.className = 'checklist';
-  listWrap.appendChild(list);
-  wrap.appendChild(searchWrap);
-  wrap.appendChild(listWrap);
-
-  const input = searchWrap.querySelector('#add-songs-search');
-  input.placeholder = t('searchPlaceholder');
-
-  const buildChecklistItem = (song, sourceKey, hasNumbers) => {
-    const li = document.createElement('li');
-    li.dataset.songKey = `${sourceKey}:${song.id}`;
-    const item = document.createElement('button');
-    item.type = 'button';
-    item.className = 'checklist-item';
-    item.setAttribute('aria-pressed', String(isSongInPlaylist(playlistId, songSourceKey(song, sourceKey), song.id)));
-    const subtitle = getSongListSubtitle(song);
-    item.innerHTML = `
-      ${hasNumbers ? `<span class="checklist-badge">${song.number}</span>` : ''}
-      <span style="flex:1">
-        ${escapeHtml(song.title)}
-        ${subtitle ? `<div class="checklist-item-sub">${escapeHtml(subtitle)}</div>` : ''}
-      </span>
-      <span class="checklist-check"><svg data-icon="check" viewBox="0 0 24 24"></svg></span>
-    `;
-    item.addEventListener('click', () => {
-      const nowIn = toggleSongInPlaylist(playlistId, sourceKey, song.id);
-      item.setAttribute('aria-pressed', String(nowIn));
-      if (state.activeSong && state.activeSong.id === song.id) updateFavoriteButtonUI();
-      renderPlaylistView({ animate: true });
-      document.getElementById('pv-count').textContent = t('playlistSongCount', playlistSongCount(getPlaylist(playlistId)));
-    });
-    li.appendChild(item);
-    return li;
-  };
-
-  let firstRender = true;
-  const renderItems = () => {
-    const q = input.value.trim().toLowerCase();
-    const sourceKey = SONGBOOK_SOURCE;
-    const songs = filterAndSortSongs(getSongbookSource().songs, q, sourceKey);
-    const hasNumbers = sourceHasSongNumbers(sourceKey);
-
-    if (firstRender || prefersReducedMotion()) {
-      // Plain build for the very first render (opening the modal shouldn't
-      // animate its own initial contents in) and for reduced-motion.
-      firstRender = false;
-      list.innerHTML = '';
-      songs.forEach(song => list.appendChild(buildChecklistItem(song, songSourceKey(song, sourceKey), songHasVisibleNumber(song, sourceKey, hasNumbers))));
-      initIcons(list);
-      return;
-    }
-
-    // Diffed render, same approach as renderSongList's search results:
-    // only rows actually entering or leaving the filtered results fade —
-    // a row present both before and after this keystroke is reused as-is
-    // instead of being torn down and rebuilt, so it never flickers.
-    const existingItems = new Map();
-    Array.from(list.children).forEach(li => {
-      if (li.dataset.songKey) existingItems.set(li.dataset.songKey, li);
-    });
-
-    const startHeight = listWrap.getBoundingClientRect().height;
-    const fragment = document.createDocumentFragment();
-    const keptKeys = new Set();
-
-    songs.forEach(song => {
-      const key = `${songSourceKey(song, sourceKey)}:${song.id}`;
-      keptKeys.add(key);
-      let li = existingItems.get(key);
-      if (li) {
-        cancelRowExit(li);
-        li.firstElementChild.setAttribute('aria-pressed', String(isSongInPlaylist(playlistId, songSourceKey(song, sourceKey), song.id)));
-      } else {
-        li = buildChecklistItem(song, songSourceKey(song, sourceKey), songHasVisibleNumber(song, sourceKey, hasNumbers));
-        li.classList.add('song-row-enter');
-        li.addEventListener('animationend', function onEnd() {
-          li.classList.remove('song-row-enter');
-          li.removeEventListener('animationend', onEnd);
-        }, { once: true });
-      }
-      fragment.appendChild(li);
-    });
-
-    // Whatever's left fell out of the results — fade it out and shrink the
-    // popup the rest of the way down once it's actually gone, instead of
-    // cutting it (and the space it took up) instantly.
-    existingItems.forEach((li, key) => {
-      if (keptKeys.has(key) || li.dataset.state === 'exiting') return;
-      animateRowExit(li, (row) => {
-        const startH = listWrap.getBoundingClientRect().height;
-        row.remove();
-        listWrap.style.height = 'auto'; // un-clip so scrollHeight reads the true post-removal size
-        animateWrapHeightTo(listWrap, listWrap.scrollHeight, startH);
-      });
-    });
-
-    list.insertBefore(fragment, list.firstChild);
-    initIcons(list);
-
-    // FLIP the popup's height from what it was a moment ago to what the
-    // list actually occupies now (rows still fading out are still in the
-    // DOM, so they still count) — smooths over the "popup changes shape
-    // drastically" jump a plain height snap would otherwise cause.
-    listWrap.style.height = 'auto'; // see the exit cleanup's comment above on why this precedes the scrollHeight read
-    animateWrapHeightTo(listWrap, listWrap.scrollHeight, startHeight);
-  };
-  input.addEventListener('input', coalesceToNextFrame(renderItems));
-  renderItems();
-
-  openModal(t('addSongsTitle'), wrap);
-  focusModalInput(input);
-}
-/* @end:openAddSongsModal */
-
-/* @begin:copyDiagnostics */
-
-
 
 // Everything a bug report needs about offline problems in one paste: version,
 // whether this is the installed app, worker + cache state, storage protection
@@ -5247,9 +3738,7 @@ async function copyDiagnostics() {
     showToast(t('toastDiagCopyFailed'));
   }
 }
-/* @end:copyDiagnostics */
 
-/* @begin:copyContactEmail */
 async function copyContactEmail(opts = {}) {
   const { silent = false } = opts;
   const email = (window.SONGBOOK_APP_CONFIG && window.SONGBOOK_APP_CONFIG.contactEmail) || '';
@@ -5262,10 +3751,6 @@ async function copyContactEmail(opts = {}) {
     if (!silent) showToast(t('toastEmailCopyFailed'));
   }
 }
-/* @end:copyContactEmail */
-
-/* @begin:resetContactUI */
-
 
 // Puts the contact button/email-fallback back to its starting state: button
 // visible, fallback hidden. Called on language refresh and every time the
@@ -5286,15 +3771,11 @@ function resetContactUI() {
   contactBtn.hidden = false;
   contactFallback.hidden = true;
 }
-/* @end:resetContactUI */
 
-/* @begin:bindAboutPage */
 function bindAboutPage() {
   document.getElementById('about-back-btn').addEventListener('click', () => history.back());
 }
-/* @end:bindAboutPage */
 
-/* @begin:bindChordFinderPage */
 function bindChordFinderPage() {
   document.getElementById('presentation-settings-nav-row').addEventListener('click', () => showPage('presentation-settings', { pushHistory: true, resetScroll: true }));
   document.getElementById('presentation-settings-back-btn').addEventListener('click', () => history.back());
@@ -5303,10 +3784,6 @@ function bindChordFinderPage() {
     showPage('chord-finder', { pushHistory: true, resetScroll: true });
   });
 }
-/* @end:bindChordFinderPage */
-
-/* @begin:showToast */
-
 
 // `action`, if provided, is { label, onAction } — shows an inline button
 // (e.g. "Undo") inside the toast. Its handler fires once, then the toast
@@ -5386,10 +3863,6 @@ function showToast(msg, action, duration = 2200) {
     el.addEventListener('animationend', cleanup);
   }, duration);
 }
-/* @end:showToast */
-
-/* @begin:isSabbathToday */
-
 
 // ---------------------------------------------------------
 // Easter egg #1: a tiny mascot that gently bobs on Saturdays (the
@@ -5423,16 +3896,12 @@ function isSabbathToday() {
   if (day === 6) return minutesOfDay < SATURDAY_END;
   return false;
 }
-/* @end:isSabbathToday */
 
-/* @begin:updateSabbathMascotText */
 function updateSabbathMascotText() {
   const bubble = document.getElementById('sabbath-bubble');
   if (bubble) bubble.textContent = t('sabbathGreeting');
 }
-/* @end:updateSabbathMascotText */
 
-/* @begin:initSabbathMascot */
 function initSabbathMascot() {
   const el = document.getElementById('sabbath-mascot');
   if (!el) return;
@@ -5448,10 +3917,6 @@ function initSabbathMascot() {
   // cheap enough to just poll rather than schedule a precise timeout.
   setInterval(refresh, 5 * 60 * 1000);
 }
-/* @end:initSabbathMascot */
-
-/* @begin:isChristmasWeek */
-
 
 // ---------------------------------------------------------
 // Easter egg #1b: light snow falling along the top of the screen during
@@ -5475,9 +3940,7 @@ function isChristmasWeek() {
   const date = now.getDate();
   return (month === 11 && date >= 15) || (month === 0 && date === 1);
 }
-/* @end:isChristmasWeek */
 
-/* @begin:initChristmasSnow */
 function initChristmasSnow() {
   const el = document.getElementById('christmas-snow');
   if (!el) return;
@@ -5554,9 +4017,7 @@ function initChristmasSnow() {
   // waiting up to CHECK_INTERVAL for the toggle's effect to show.
   window.__ngwRefreshChristmasSnow = refresh;
 }
-/* @end:initChristmasSnow */
 
-/* @begin:hexToHsl */
 function hexToHsl(hex) {
   const n = hex.replace('#', '');
   const r = parseInt(n.substring(0, 2), 16) / 255;
@@ -5579,9 +4040,7 @@ function hexToHsl(hex) {
   }
   return { h, s, l };
 }
-/* @end:hexToHsl */
 
-/* @begin:hslToHex */
 function hslToHex(h, s, l) {
   h = ((h % 360) + 360) % 360;
   const c = (1 - Math.abs(2 * l - 1)) * s;
@@ -5597,9 +4056,7 @@ function hslToHex(h, s, l) {
   const toHex = (v) => Math.round((v + m) * 255).toString(16).padStart(2, '0');
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
-/* @end:hslToHex */
 
-/* @begin:startDiscoMode */
  // one full hue rotation every 48s — slow, not fast
 
 function startDiscoMode() {
@@ -5622,9 +4079,7 @@ function startDiscoMode() {
   step();
   discoInterval = setInterval(step, DISCO_TICK_MS);
 }
-/* @end:startDiscoMode */
 
-/* @begin:stopDiscoMode */
 function stopDiscoMode() {
   discoModeActive = false;
   if (discoInterval) clearInterval(discoInterval);
@@ -5637,9 +4092,7 @@ function stopDiscoMode() {
   root.style.removeProperty('--accent-strong');
   root.style.removeProperty('--accent-tint');
 }
-/* @end:stopDiscoMode */
 
-/* @begin:bindAccentDiscoEasterEgg */
 function bindAccentDiscoEasterEgg() {
   const title = document.getElementById('t-accentTitle');
   if (!title) return;
@@ -5659,23 +4112,6 @@ function bindAccentDiscoEasterEgg() {
     }
   });
 }
-/* @end:bindAccentDiscoEasterEgg */
-
-
-/* @begin:editorSnapshot */
-function editorSnapshot() {
-  return JSON.stringify({
-    fields: ['title', 'artist', 'key', 'lyrics', 'link'].map(name => document.getElementById('editor-' + name).value),
-    labels: [...state.editorLabelsDraft].sort(),
-  });
-}
-/* @end:editorSnapshot */
-
-/* @begin:editorHasChanges */
-function editorHasChanges() {
-  return editorBaseline !== null && editorSnapshot() !== editorBaseline;
-}
-/* @end:editorHasChanges */
 
 // Select one whole localized message per notice. Legacy {title, text} remains valid.
 // The application uses mn, en, kr and mn2 as its language identifiers.
@@ -5714,7 +4150,6 @@ function ngwResolveAnnouncement(item, language) {
   return result || null;
 }
 
-/* @begin:renderAnnouncements */
 function renderAnnouncements() {
   const container = document.getElementById('app-announcements');
   const nav = document.getElementById('bottom-nav');
@@ -5777,9 +4212,7 @@ function renderAnnouncements() {
     messages.forEach(item => dismissedAnnouncements.add(item.id));
   } });
 }
-/* @end:renderAnnouncements */
 
-/* @begin:buildAnnouncementContent */
 function buildAnnouncementContent(item) {
   const content = document.createElement('div');
   if (typeof item.title === 'string' && item.title.trim()) {
@@ -5788,9 +4221,7 @@ function buildAnnouncementContent(item) {
   const text = document.createElement('p'); text.textContent = item.text; content.appendChild(text);
   return content;
 }
-/* @end:buildAnnouncementContent */
 
-/* @begin:openAnnouncementDialog */
 function openAnnouncementDialog(items, options = {}) {
   const body = document.createElement('div'); body.className = 'announcement-messages';
   items.forEach(item => body.appendChild(buildAnnouncementContent(item)));
@@ -5800,9 +4231,7 @@ function openAnnouncementDialog(items, options = {}) {
   actions.appendChild(done); body.appendChild(actions);
   openModal(options.title || t('announcementsLabel'), body, { onClose: options.onClose, closeOnBackdrop: false });
 }
-/* @end:openAnnouncementDialog */
 
-/* @begin:previewAnnouncement */
 function previewAnnouncement(display) {
   if (!state.devUnlocked) return;
   // Sample previews are session-only and never use real notice IDs or seen state.
@@ -5813,4 +4242,3 @@ function previewAnnouncement(display) {
     showPage('songs', { pushHistory: true, resetScroll: true });
   }
 }
-/* @end:previewAnnouncement */

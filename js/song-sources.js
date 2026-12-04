@@ -23,8 +23,6 @@
       group: 'all',
       labelKey: 'dbOptionEnglish',
       store: 'english-songs',
-      // All imported English songs ship in one offline-ready snapshot.
-      bundlePrimary: true,
     }),
     sda: Object.freeze({
       folder: 'hymn',
@@ -46,7 +44,6 @@
       group: 'all',
       labelKey: 'dbOptionKorean',
       store: 'ko-songs',
-      bundlePrimary: true,
     }),
   });
 
@@ -91,9 +88,6 @@
       loadFailed: false,
       loaded: false,
       loadPromise: null,
-      syncPromise: null,
-      syncAttempted: false,
-      syncController: null,
     };
   }
 

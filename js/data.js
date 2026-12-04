@@ -3,9 +3,6 @@
 // Definitions only: app.js keeps initialization order and event registration.
 // @begin/@end comments let source-based tests read the current implementations.
 
-/* @begin:dbSourceLabel */
-
-
 // ---------------------------------------------------------
 // Song databases.
 //
@@ -29,34 +26,24 @@ function dbSourceLabel(sourceKey) {
   if (!src) return '';
   return src.labelKey ? t(src.labelKey) : (src.label || sourceKey);
 }
-/* @end:dbSourceLabel */
 
-/* @begin:isSelectedDbSource */
 function isSelectedDbSource(sourceKey) {
   return state.selectedDbSources.includes(sourceKey);
 }
-/* @end:isSelectedDbSource */
 
-/* @begin:songbookSelectionKey */
 function songbookSelectionKey() {
   return state.selectedDbSources.join('\u001f');
 }
-/* @end:songbookSelectionKey */
 
-/* @begin:songSourceKey */
 function songSourceKey(song, fallback) {
   return fallback === SONGBOOK_SOURCE ? songbookSongSources.get(song) : fallback;
 }
-/* @end:songSourceKey */
 
-/* @begin:songHasVisibleNumber */
 function songHasVisibleNumber(song, sourceKey, hasNumbers) {
   return hasNumbers && sourceHasSongNumbers(songSourceKey(song, sourceKey))
     && song.number != null && String(song.number).trim() !== '' && Number.isFinite(Number(song.number));
 }
-/* @end:songHasVisibleNumber */
 
-/* @begin:getSongbookSource */
 function getSongbookSource() {
   const sources = state.selectedDbSources.map(key => state.sources[key]);
   const songs = [];
@@ -75,47 +62,17 @@ function getSongbookSource() {
     failedSources: state.selectedDbSources.filter(key => state.sources[key].loadFailed),
   };
 }
-/* @end:getSongbookSource */
 
-/* @begin:loadSelectedSongDatabases */
 function loadSelectedSongDatabases() {
   return Promise.all(state.selectedDbSources.map(key => loadSongDataFor(key)));
 }
-/* @end:loadSelectedSongDatabases */
-
-/* @begin:songDataBaseUrl */
-
-
-// For sources without bundlePrimary, one JSON file per song remains the
-// editable/latest source of truth, listed
-// in <folder>/manifest.json. database.json is intentionally only a fast
-// bootstrap snapshot: it lets a first-time device show a complete library in
-// one request, but it does NOT need to be regenerated every time one song is
-// corrected. After the bootstrap is visible, the selected database quietly
-// refreshes from the individual files in bounded batches and saves the merged
-// latest result to IndexedDB for the next launch.
-//
-// English and Korean set bundlePrimary in js/song-sources.js. Their bundles
-// are authoritative and manual refresh reloads them. Regenerate database.json
-// after editing individual files in either library.
-//
-// Startup priority therefore is:
-//   1. IndexedDB latest merged copy (instant on returning devices)
-//   2. database.json bootstrap snapshot (one request on a first load)
-//   3. individual files as a last-resort bootstrap if both above are absent
-// For sources without bundlePrimary, online individual files are fetched and
-// become authoritative. Only the currently selected database gets that
-// background sync; other databases stay untouched until selected.
-// ---------------------------------------------------------
 
 function songDataBaseUrl(sourceKey) {
   const dbSource = DB_SOURCES[sourceKey];
   if (!dbSource) throw new Error(`unknown song source "${sourceKey}"`);
   return `data/${dbSource.folder}`;
 }
-/* @end:songDataBaseUrl */
 
-/* @begin:fetchSongBundleSnapshot */
 async function fetchSongBundleSnapshot(sourceKey, { forceRefresh = false, signal } = {}) {
   const base = songDataBaseUrl(sourceKey);
   const headers = forceRefresh ? { 'X-Force-Refresh': '1' } : {};
@@ -139,121 +96,7 @@ async function fetchSongBundleSnapshot(sourceKey, { forceRefresh = false, signal
   }
   return songs.map(song => ({ ...song, _songbookOrigin: 'snapshot' }));
 }
-/* @end:fetchSongBundleSnapshot */
 
-/* @begin:fetchIndividualSongData */
-async function fetchIndividualSongData(sourceKey, {
-  forceRefresh = false,
-  signal,
-  onProgress,
-} = {}) {
-  const base = songDataBaseUrl(sourceKey);
-  const headers = forceRefresh ? { 'X-Force-Refresh': '1' } : {};
-  const fetchOptions = {
-    headers,
-    signal,
-    // These are the authoritative/latest files. Ask HTTP caches to validate
-    // them rather than accepting a fresh-but-old browser cache entry forever.
-    cache: forceRefresh ? 'reload' : 'no-cache',
-  };
-
-  const manifestRes = await fetch(`${base}/manifest.json`, fetchOptions);
-  if (!manifestRes.ok) throw new Error(`manifest.json responded ${manifestRes.status}`);
-  const files = await manifestRes.json();
-  if (!Array.isArray(files)) throw new Error('manifest.json did not contain a file list');
-
-  const SONG_FETCH_BATCH_SIZE = 16;
-  const successful = [];
-  const failed = [];
-  let completed = 0;
-  if (onProgress) onProgress(0, files.length);
-
-  for (let i = 0; i < files.length; i += SONG_FETCH_BATCH_SIZE) {
-    if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
-    const batch = files.slice(i, i + SONG_FETCH_BATCH_SIZE);
-    const settled = await Promise.allSettled(batch.map(async (file) => {
-      let lastErr = null;
-      try {
-        for (let attempt = 0; attempt < 2; attempt++) {
-          try {
-            const res = await fetch(`${base}/${file}`, fetchOptions);
-            if (!res.ok) throw new Error(`${file} responded ${res.status}`);
-            const song = await res.json();
-            return { file, song: { ...song, _songbookOrigin: 'individual' } };
-          } catch (err) {
-            lastErr = err;
-            if (err && err.name === 'AbortError') throw err;
-            if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 60));
-          }
-        }
-        throw lastErr;
-      } finally {
-        completed += 1;
-        if (onProgress) onProgress(completed, files.length);
-      }
-    }));
-
-    settled.forEach((result, index) => {
-      if (result.status === 'fulfilled') successful.push(result.value);
-      else failed.push({ file: batch[index], error: result.reason });
-    });
-
-    // Cached responses can make a whole batch resolve nearly instantly. Give
-    // input/scroll/paint work one event-loop turn between batches so a large
-    // 1,000+ song sync stays background work instead of monopolizing a frame.
-    if (i + SONG_FETCH_BATCH_SIZE < files.length) {
-      await new Promise(resolve => setTimeout(resolve, 0));
-    }
-  }
-
-  if (successful.length === 0 && files.length > 0) {
-    throw new Error('all song files failed to load');
-  }
-  if (failed.length) {
-    console.warn(
-      `Songbook: ${failed.length} of ${files.length} authoritative song file(s) failed to load —`,
-      failed.map(item => item.error && item.error.message ? item.error.message : item.error)
-    );
-  }
-
-  return {
-    songs: successful.map(item => item.song),
-    files,
-    successfulFiles: successful.map(item => item.file),
-    hadFailures: failed.length > 0,
-  };
-}
-/* @end:fetchIndividualSongData */
-
-/* @begin:mergePartialSongUpdate */
-
-
-// If an individual-file sync is partial, never shrink a previously usable
-// library just because a few requests failed. Successful individual files
-// overwrite the same IDs in the bootstrap/local copy and brand-new songs are
-// appended; old entries are only removed when a complete authoritative sync
-// succeeds, because only then do we know a missing manifest entry is a real
-// deletion rather than a network failure.
-function mergePartialSongUpdate(baseSongs, updatedSongs) {
-  const result = Array.isArray(baseSongs) ? baseSongs.slice() : [];
-  const indexById = new Map();
-  result.forEach((song, index) => {
-    if (song && song.id != null) indexById.set(String(song.id), index);
-  });
-  updatedSongs.forEach((song) => {
-    if (!song || song.id == null) return;
-    const key = String(song.id);
-    if (indexById.has(key)) result[indexById.get(key)] = song;
-    else {
-      indexById.set(key, result.length);
-      result.push(song);
-    }
-  });
-  return result;
-}
-/* @end:mergePartialSongUpdate */
-
-/* @begin:openSongDb */
 function openSongDb() {
   return new Promise((resolve, reject) => {
     if (!('indexedDB' in window)) { reject(new Error('IndexedDB unavailable')); return; }
@@ -268,28 +111,7 @@ function openSongDb() {
     req.onerror = () => reject(req.error);
   });
 }
-/* @end:openSongDb */
 
-/* @begin:saveSongsToIndexedDb */
-async function saveSongsToIndexedDb(sourceKey, songs) {
-  const storeName = SONGDB_STORES[sourceKey];
-  if (!storeName) return;
-  try {
-    const db = await openSongDb();
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(storeName, 'readwrite');
-      tx.objectStore(storeName).put(songs, 'all-songs');
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  } catch (err) {
-    console.warn(`Songbook: could not save "${sourceKey}" songs to IndexedDB —`, err);
-  }
-}
-/* @end:saveSongsToIndexedDb */
-
-/* @begin:loadSongsFromIndexedDb */
 async function loadSongsFromIndexedDb(sourceKey) {
   const storeName = SONGDB_STORES[sourceKey];
   if (!storeName) return null;
@@ -303,261 +125,33 @@ async function loadSongsFromIndexedDb(sourceKey) {
   db.close();
   return songs;
 }
-/* @end:loadSongsFromIndexedDb */
 
-/* @begin:isAbortError */
-function isAbortError(err) {
-  return !!(err && err.name === 'AbortError');
-}
-/* @end:isAbortError */
-
-/* @begin:syncSongDataFromIndividuals */
-
-
-// Refresh a selected source using its registry policy. Non-bundle sources
-// fetch the latest individual files without
-// blocking its already-visible bootstrap/local copy. One sync attempt per
-// source per session is enough; deselection aborts unwanted work while
-// updates for other selected libraries can continue independently.
-async function syncSongDataFromIndividuals(sourceKey, { forceRefresh = false, manual = false } = {}) {
+async function loadSongDataFor(sourceKey, { forceRefresh = false } = {}) {
   const source = state.sources[sourceKey];
-  if (!source || !DB_SOURCES[sourceKey]) return Promise.resolve(null);
-  if (DB_SOURCES[sourceKey].bundlePrimary) {
-    // Manual refresh reads the authoritative bundle with cache revalidation.
-    if (!manual) return source.songs;
-    const songs = await fetchSongBundleSnapshot(sourceKey, { forceRefresh });
-    source.songs = songs;
-    source.loaded = true;
-    source.loadFailed = false;
-    try { await saveSongsToIndexedDb(sourceKey, songs); }
-    catch (err) { console.warn(`Songbook: ${sourceKey} cache write skipped —`, err); }
-    searchCacheWarmSources.delete(sourceKey);
-    if (isSelectedDbSource(sourceKey) && state.currentPage === 'songs') {
-      renderSongList();
-      scheduleSearchCacheWarmup(sourceKey);
-    } else if (isSelectedDbSource(sourceKey)) {
-      const list = document.getElementById('song-list');
-      if (list) list.dataset.renderSourceKey = '';
-    }
-    return songs;
-  }
-  if (!manual && source.syncAttempted) return source.songs;
-  if (source.syncPromise) {
-    const oldSyncWasAborted = !!(source.syncController && source.syncController.signal.aborted);
-    if (!manual && !oldSyncWasAborted) return source.syncPromise;
-    // A person explicitly requested Refresh, or this source was selected
-    // again while its previous pass was still unwinding from an abort. Wait
-    // for that cleanup before starting another 1,000+ file sweep.
-    if (manual && source.syncController && !source.syncController.signal.aborted) {
-      try { source.syncController.abort(); } catch (e) {}
-    }
-    try { await source.syncPromise; } catch (e) {}
-    // Several rapid re-selections can await the same aborted sweep. Only
-    // the first waiter restarts it; later waiters join that new sweep.
-    if (source.syncPromise) return source.syncPromise;
-  }
-  if (!manual && !isSelectedDbSource(sourceKey)) return source.songs;
-  if (!navigator.onLine && !manual) return source.songs;
-
-  // Stop work only for databases that are no longer selected.
-  Object.entries(state.sources).forEach(([key, other]) => {
-    if (key !== sourceKey && !isSelectedDbSource(key) && other && other.syncController) {
-      try { other.syncController.abort(); } catch (e) {}
-      // Let that promise clear its own controller/promise in finally; clearing
-      // them here would allow a second sync to overlap before the abort has
-      // actually unwound.
-      other.syncAttempted = false;
-    }
-  });
-
-  const controller = new AbortController();
-  source.syncController = controller;
-  setSongSyncProgress(sourceKey, 0, 0, { indeterminate: true });
-
-  source.syncPromise = (async () => {
-    try {
-      const result = await fetchIndividualSongData(sourceKey, {
-        forceRefresh,
-        signal: controller.signal,
-        onProgress: (completed, total) => {
-          setSongSyncProgress(sourceKey, completed, total, { indeterminate: total <= 0 });
-        },
-      });
-
-      const nextSongs = result.hadFailures
-        ? mergePartialSongUpdate(source.songs, result.songs)
-        : result.songs;
-
-      source.songs = nextSongs;
-      source.loadFailed = false;
-      source.loaded = true;
-      source.syncAttempted = true;
-      await saveSongsToIndexedDb(sourceKey, nextSongs);
-
-      // Update the visible Songs list once at the END, not after each file,
-      // so a background sync never makes rows jump around while the person
-      // is reading/searching. Preserve current query/sort state.
-      searchCacheWarmSources.delete(sourceKey);
-      if (isSelectedDbSource(sourceKey) && state.currentPage === 'songs') {
-        renderSongList();
-        scheduleSearchCacheWarmup(sourceKey);
-      } else if (isSelectedDbSource(sourceKey)) {
-        // The list is hidden (song view/settings/etc.). Mark its DOM snapshot
-        // stale so onSongsPageEnter() rebuilds it once when the person comes
-        // back instead of displaying the pre-sync rows indefinitely.
-        const listEl = document.getElementById('song-list');
-        if (listEl) listEl.dataset.renderSourceKey = '';
-      }
-      finishSongSyncProgress(sourceKey);
-      return nextSongs;
-    } catch (err) {
-      if (!isAbortError(err)) {
-        console.warn(`Songbook: latest individual-file sync failed for "${sourceKey}" —`, err);
-        // Avoid hammering the same broken connection on every page revisit.
-        // A manual Refresh can always retry; an offline->online transition
-        // resets this below when the browser actually reports connectivity.
-        source.syncAttempted = true;
-        finishSongSyncProgress(sourceKey);
-      } else {
-        resetSongSyncProgress(sourceKey);
-      }
-      if (manual && !isAbortError(err)) throw err;
-      return source.songs;
-    } finally {
-      if (source.syncController === controller) {
-        source.syncController = null;
-        source.syncPromise = null;
-      }
-    }
-  })();
-
-  return source.syncPromise;
-}
-/* @end:syncSongDataFromIndividuals */
-
-/* @begin:scheduleSongDataSync */
-function scheduleSongDataSync(sourceKey) {
-  const start = () => {
-    if (!isSelectedDbSource(sourceKey)) return;
-    syncSongDataFromIndividuals(sourceKey);
-  };
-  // Let the bootstrap/local list paint first; the authoritative sweep is
-  // intentionally background work and should never compete with first paint.
-  if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(() => setTimeout(start, 0));
-  } else {
-    setTimeout(start, 0);
-  }
-}
-/* @end:scheduleSongDataSync */
-
-/* @begin:loadSongDataFor */
-async function loadSongDataFor(sourceKey, { syncLatest } = {}) {
-  const source = state.sources[sourceKey];
-  if (!source || !DB_SOURCES[sourceKey]) throw new Error(`unknown song source "${sourceKey}"`);
-  const bundlePrimary = !!DB_SOURCES[sourceKey].bundlePrimary;
-  const shouldSync = !bundlePrimary && (syncLatest !== undefined ? syncLatest : isSelectedDbSource(sourceKey));
-
-  if (source.loaded) {
-    if (shouldSync) scheduleSongDataSync(sourceKey);
-    return source.songs;
-  }
-  if (source.loadPromise) {
-    const songs = await source.loadPromise;
-    if (shouldSync) scheduleSongDataSync(sourceKey);
-    return songs;
-  }
-
+  if (!source || !DB_SOURCES[sourceKey]) throw new Error('Unknown songbook');
+  if (source.loadPromise) return source.loadPromise;
+  if (source.loaded && !forceRefresh) return source.songs;
   source.loadPromise = (async () => {
-    if (bundlePrimary) {
-      // Prefer the installed release's bundle over an older IndexedDB copy.
-      try {
-        const snapshot = await fetchSongBundleSnapshot(sourceKey);
-        source.songs = snapshot;
-        source.loadFailed = false;
-        source.loaded = true;
-        source.syncAttempted = true;
-        // Optional persistence must not prevent a valid bundled database
-        // from loading if quota or private mode blocks IndexedDB writes.
-        try { await saveSongsToIndexedDb(sourceKey, snapshot); }
-        catch (err) { console.warn(`Songbook: ${sourceKey} cache write skipped —`, err); }
-        return source.songs;
-      } catch (err) {
-        console.warn(`Songbook: ${sourceKey} bundle unavailable; trying saved songs —`, err);
-      }
-    }
-    // Returning device: the merged IndexedDB copy is normally the newest and
-    // requires no network at all, so prefer it over the release snapshot.
     try {
-      const localSongs = await loadSongsFromIndexedDb(sourceKey);
-      if (Array.isArray(localSongs) && localSongs.length) {
-        source.songs = localSongs;
-        source.loadFailed = false;
-        source.loaded = true;
-        return source.songs;
-      }
-    } catch (err) {
-      console.warn(`Songbook: no IndexedDB bootstrap available for "${sourceKey}" —`, err);
-    }
-
-    // First-time/recovered device: one-request snapshot so the UI can become
-    // usable quickly before thousands of authoritative files are checked.
-    try {
-      if (sourceKey === state.activeDbSource) setSongSyncProgress(sourceKey, 0, 0, { indeterminate: true });
-      const snapshot = await fetchSongBundleSnapshot(sourceKey);
-      source.songs = snapshot;
+      const songs = await fetchSongBundleSnapshot(sourceKey, { forceRefresh });
+      source.songs = songs;
+      source.loaded = true;
       source.loadFailed = false;
-      source.loaded = true;
-      // Keep storage writes ordered: the background authoritative sync only
-      // starts after this bootstrap promise resolves, so this older snapshot
-      // can never finish writing *after* a newer individual-file result.
-      await saveSongsToIndexedDb(sourceKey, snapshot);
-      return source.songs;
-    } catch (bundleErr) {
-      console.warn(`Songbook: database.json bootstrap failed for "${sourceKey}"; trying individual files —`, bundleErr);
-    }
-
-    // Last-resort first load: if neither local nor database.json is usable,
-    // the individual source files can still construct the app database.
-    try {
-      const result = await fetchIndividualSongData(sourceKey, {
-        onProgress: (completed, total) => {
-          if (sourceKey === state.activeDbSource) setSongSyncProgress(sourceKey, completed, total, { indeterminate: total <= 0 });
-        },
-      });
-      source.songs = result.songs;
-      source.loadFailed = false;
-      source.loaded = true;
-      source.syncAttempted = !result.hadFailures;
-      await saveSongsToIndexedDb(sourceKey, source.songs);
-      finishSongSyncProgress(sourceKey);
-      return source.songs;
+      searchCacheWarmSources.delete(sourceKey);
+      return songs;
     } catch (err) {
-      console.error(`Songbook: failed to bootstrap "${sourceKey}" song data —`, err);
-      source.songs = [];
-      source.loadFailed = true;
+      if (forceRefresh) throw err;
+      const saved = await loadSongsFromIndexedDb(sourceKey).catch(() => null);
+      source.songs = saved || [];
       source.loaded = true;
-      resetSongSyncProgress(sourceKey);
+      source.loadFailed = !saved;
       return source.songs;
     }
   })();
-
-  try {
-    const songs = await source.loadPromise;
-    // Once bootstrap is visible, authoritative sync is deliberately detached
-    // from this promise so startup/navigation never waits for it.
-    if (shouldSync && source.loaded && !source.loadFailed && !source.syncAttempted) {
-      if (navigator.onLine) scheduleSongDataSync(sourceKey);
-      else finishSongSyncProgress(sourceKey);
-    }
-    return songs;
-  } finally {
-    source.loadPromise = null;
-  }
+  try { return await source.loadPromise; }
+  finally { source.loadPromise = null; }
 }
-/* @end:loadSongDataFor */
 
-/* @begin:genUserSongId */
 function genUserSongId() {
   // IDs are the permanent identity playlists/Favorites use. Keep them
   // independent of the song title and explicitly avoid both live User Songs
@@ -576,10 +170,6 @@ function genUserSongId() {
   } while (used.has(id));
   return id;
 }
-/* @end:genUserSongId */
-
-/* @begin:sanitizeUserSongRecord */
-
 
 // Older builds stored a derived __searchCache directly on song objects.
 // Strip it whenever User Songs cross a persistence/export boundary so that
@@ -592,16 +182,10 @@ function sanitizeUserSongRecord(song) {
   }
   return song;
 }
-/* @end:sanitizeUserSongRecord */
 
-/* @begin:isPlainObject */
 function isPlainObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
-/* @end:isPlainObject */
-
-/* @begin:safeExternalHttpUrl */
-
 
 // Song links are opened in a new browser tab, so imported/user-authored data
 // must not be able to turn href into a javascript:, data:, or other executable
@@ -616,9 +200,18 @@ function safeExternalHttpUrl(value) {
     return '';
   }
 }
-/* @end:safeExternalHttpUrl */
 
-/* @begin:normalizeImportedUserSongs */
+function normalizeAudio(value) {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap(track => {
+    const url = typeof track === 'string' ? track : track?.url;
+    if (typeof url !== 'string') return [];
+    const local = /^audio\/[\w.-]+(?:\/[\w.-]+)*$/i.test(url) && !url.split('/').some(part => part === '.' || part === '..');
+    if (!local && !safeExternalHttpUrl(url)) return [];
+    return [{ url }];
+  });
+}
+
 function normalizeImportedUserSongs(data) {
   if (!Array.isArray(data)) throw new Error('not a user songs export file');
 
@@ -651,6 +244,7 @@ function normalizeImportedUserSongs(data) {
 
     const clean = {
       ...raw,
+      audio: normalizeAudio(raw.audio),
       id,
       title,
       lyrics: [...lyrics],
@@ -667,10 +261,6 @@ function normalizeImportedUserSongs(data) {
     return sanitizeUserSongRecord(clean);
   });
 }
-/* @end:normalizeImportedUserSongs */
-
-/* @begin:loadUserSongs */
-
 
 // Loaded once at startup (see init()) alongside the selected database/
 // loadPlaylists() — a failure here just leaves User Songs empty (with
@@ -697,10 +287,6 @@ async function loadUserSongs() {
     state.sources.user.loaded = true;
   }
 }
-/* @end:loadUserSongs */
-
-/* @begin:saveUserSong */
-
 
 // Inserts or updates one song (id decides which — an id already present in
 // state.sources.user.songs is an update, otherwise it's an insert) in both
@@ -715,10 +301,6 @@ async function saveUserSong(song) {
   if (idx === -1) list.push(song);
   else list[idx] = song;
 }
-/* @end:saveUserSong */
-
-/* @begin:deleteUserSong */
-
 
 // Moves a User Song to the trash instead of wiping it outright — see the
 // "User Songs trash bin" section below for TrashStorage/purgeExpiredTrash/
@@ -748,10 +330,6 @@ async function deleteUserSong(id) {
   state.trashSongs.push(entry);
   removeUserSongFromAllPlaylists(id);
 }
-/* @end:deleteUserSong */
-
-/* @begin:loadTrash */
-
 
 // Loaded once at startup (see init()) alongside loadUserSongs() — a
 // failure here just leaves the trash bin empty for this session (nothing
@@ -765,10 +343,6 @@ async function loadTrash() {
     state.trashSongs = [];
   }
 }
-/* @end:loadTrash */
-
-/* @begin:restoreTrashedSong */
-
 
 // Restores one trashed song back into User Songs. The two IndexedDB writes
 // happen atomically (see UserSongStorage.restoreFromTrash), and the in-memory
@@ -779,16 +353,14 @@ async function restoreTrashedSong(id) {
   const { deletedAt, trashPlaylistIds = [], ...song } = entry;
   sanitizeUserSongRecord(song);
 
+  if (state.sources.user.songs.some(live => live.id === id)) {
+    song.id = genUserSongId();
+  }
   await UserSongStorage.restoreFromTrash(song, id);
   state.trashSongs = state.trashSongs.filter(s => s.id !== id);
-  state.sources.user.songs = state.sources.user.songs.filter(s => s.id !== song.id);
   state.sources.user.songs.push(song);
   restoreUserSongPlaylistMemberships(song.id, trashPlaylistIds);
 }
-/* @end:restoreTrashedSong */
-
-/* @begin:restoreTrashedSongs */
-
 
 // Restores several trashed songs at once — the trash bin's multi-select
 // "Recover" action. Sequential (not Promise.all) so a mid-batch IndexedDB
@@ -800,10 +372,6 @@ async function restoreTrashedSongs(ids) {
     await restoreTrashedSong(id);
   }
 }
-/* @end:restoreTrashedSongs */
-
-/* @begin:permanentlyDeleteTrashSongs */
-
 
 // Removes one or more trashed songs for good — the trash bin's own
 // "Delete" action (permanent, unlike deleteUserSong() above which only
@@ -816,10 +384,6 @@ async function permanentlyDeleteTrashSongs(ids) {
   const idSet = new Set(ids);
   state.trashSongs = state.trashSongs.filter(s => !idSet.has(s.id));
 }
-/* @end:permanentlyDeleteTrashSongs */
-
-/* @begin:purgeExpiredTrash */
-
 
 // Hard-deletes anything that's been sitting in the trash for more than
 // TRASH_RETENTION_DAYS. Run once at startup (see init()) rather than on a
@@ -838,10 +402,6 @@ async function purgeExpiredTrash() {
     console.error('Songbook: purgeExpiredTrash failed —', err);
   }
 }
-/* @end:purgeExpiredTrash */
-
-/* @begin:exportUserSongs */
-
 
 // Manual export/import: mirrors exportPlaylists/importPlaylistsFromFile
 // (see the "Playlists" section below) for exactly the same reason — User
@@ -862,9 +422,7 @@ async function exportUserSongs() {
   const result = await NGPlatform.saveFile({ filename: 'ngworship-user-songs.json', mime: 'application/json', text: JSON.stringify(backup, null, 2) });
   if (result !== 'cancelled') showToast(t('toastUserSongsExported'));
 }
-/* @end:exportUserSongs */
 
-/* @begin:importUserSongsFromFile */
 async function importUserSongsFromFile(file) {
   try {
     const text = await file.text();
@@ -888,7 +446,13 @@ async function importUserSongsFromFile(file) {
     // Full replacement is intentional for backup/device transfer, but the
     // clear + all puts now share one transaction. A failed import therefore
     // leaves the previous User Songs library untouched.
+    const currentCount = state.sources.user.songs.length;
+    if (!window.confirm(t('replaceUserSongsConfirm', currentCount, cleanData.length))) return;
+
     await UserSongStorage.replaceAll(cleanData);
+    const importedIds = new Set(cleanData.map(song => song.id));
+    state.trashSongs = state.trashSongs.filter(song => !importedIds.has(song.id));
+    state.sources.user.loadFailed = false;
     state.sources.user.songs = cleanData;
     state.sources.user.loaded = true;
     // Remove stale User Song overrides on the receiving browser, then
@@ -900,93 +464,21 @@ async function importUserSongsFromFile(file) {
     });
     Object.assign(bySongRef, importedLabels);
     state.personalLabels = { ...state.personalLabels, bySongRef };
-    const labelsSaved = await LabelStorage.save(state.personalLabels);
+    await LabelStorage.save(state.personalLabels);
     if (state.currentPage === 'user-songs') renderUserSongList();
     if (state.currentPage === 'playlists') renderPlaylistsList();
     if (state.currentPage === 'playlist-view') renderPlaylistView();
     if (state.activeSong) updateFavoriteButtonUI();
-    if (labelsSaved) showToast(t('toastUserSongsImported'));
-    else reportSaveResult(false);
+    showToast(t('toastUserSongsImported'));
   } catch (err) {
     console.error('Songbook: user songs import failed —', err);
     showToast(t('toastUserSongsImportFailed'));
   }
 }
-/* @end:importUserSongsFromFile */
 
-/* @begin:applyDbSource */
 function applyDbSource(sourceKey) {
   applyDbSelection([sourceKey], { primary: sourceKey });
 }
-/* @end:applyDbSource */
-
-/* @begin:applyDbSelection */
-function applyDbSelection(keys, { primary } = {}) {
-  const selected = SOURCE_REGISTRY.normalizeSelection(keys);
-  const previousSelection = new Set(state.selectedDbSources);
-  const changed = selected.join('\u001f') !== songbookSelectionKey();
-  const revision = ++dbSelectionRevision;
-  state.selectedDbSources = selected;
-  updateReloadRowSub();
-  state.activeDbSource = selected.includes(primary) ? primary
-    : (selected.includes(state.activeDbSource) ? state.activeDbSource : selected[0]);
-
-  // A deliberate re-selection retries a failed bootstrap. Retained failed
-  // sources do not retry on every unrelated checkbox tap, and a still-running
-  // request remains shared rather than being restarted.
-  selected.forEach(key => {
-    const source = state.sources[key];
-    if (source.loadFailed && !source.loadPromise && (!previousSelection.has(key) || !state.multiDbSelect)) {
-      source.loaded = false;
-      source.loadFailed = false;
-      source.syncAttempted = false;
-    }
-  });
-
-  Object.entries(state.sources).forEach(([key, source]) => {
-    if (!selected.includes(key) && source.syncController) {
-      source.syncController.abort();
-      source.syncAttempted = false;
-    }
-  });
-  try {
-    localStorage.setItem('sb-dbs', JSON.stringify(selected));
-    localStorage.setItem('sb-db', state.activeDbSource);
-    localStorage.setItem('sb-db-multi', String(state.multiDbSelect));
-  } catch (_) {}
-  updateDbRowSub();
-  resetSongSyncProgress(state.activeDbSource);
-  if (changed) {
-    state.query = '';
-    state.songLabelFilters = [];
-    const search = document.getElementById('search-input');
-    if (search) search.value = '';
-    const page = document.getElementById('page-songs');
-    if (page) page.scrollTop = 0;
-    scrollMemory.songs = 0;
-  }
-  updateSongToolbarButtons();
-  const hasNumbers = sourceHasSongNumbers(SONGBOOK_SOURCE);
-  const numBtn = document.querySelector('.sort-btn[data-sort-by="num"]');
-  const alphaBtn = document.querySelector('.sort-btn[data-sort-by="alpha"]');
-  if (numBtn) numBtn.hidden = !hasNumbers;
-  state.sortBy = hasNumbers ? state.sortPref : 'alpha';
-  if (numBtn) numBtn.setAttribute('aria-pressed', String(state.sortBy === 'num'));
-  if (alphaBtn) alphaBtn.setAttribute('aria-pressed', String(state.sortBy === 'alpha'));
-
-  scheduleSongbookRender();
-  loadSelectedSongDatabases().then(() => {
-    if (revision !== dbSelectionRevision) return;
-    scheduleSongbookRender();
-    selected.forEach(scheduleSearchCacheWarmup);
-    if (!state.sources[state.activeDbSource].syncController) finishSongSyncProgress(state.activeDbSource);
-    if (state.currentPage === 'sheet-music' && isSheetMusicFeatureEnabled()) renderSheetMusicLibrary();
-  }).catch(err => console.warn('Songbook: selected libraries could not load —', err));
-}
-/* @end:applyDbSelection */
-
-/* @begin:createMirroredKeyValueStorage */
-
 
 // ---------------------------------------------------------
 // Playlists (v2): a permanent "Favorites" playlist plus any number of
@@ -1020,73 +512,64 @@ function createMirroredKeyValueStorage({ dbName, dbVersion = 1, storeName = 'kv'
     });
   }
 
+  let lastRevision = 0;
+  let queued = Promise.resolve();
+  function mirror() {
+    try { return JSON.parse(localStorage.getItem(localStorageKey)); }
+    catch (_) { return null; }
+  }
+  async function write(record) {
+    let mirrored = false;
+    try {
+      localStorage.setItem(localStorageKey, JSON.stringify(record));
+      mirrored = true;
+    } catch (_) {}
+    try {
+      const db = await openDb();
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, 'readwrite');
+          tx.objectStore(storeName).put(record, key);
+          tx.oncomplete = resolve;
+          tx.onabort = tx.onerror = () => reject(tx.error || new Error('Storage transaction failed'));
+        });
+      } finally { db.close(); }
+    } catch (err) { if (!mirrored) throw err; }
+  }
   return {
     async load() {
+      let stored;
       try {
         const db = await openDb();
         try {
-          const data = await new Promise((resolve, reject) => {
-            const req = db.transaction(storeName, 'readonly').objectStore(storeName).get(key);
-            req.onsuccess = () => resolve(req.result ?? null);
+          stored = await new Promise((resolve, reject) => {
+            const req = db.transaction(storeName).objectStore(storeName).get(key);
+            req.onsuccess = () => resolve(req.result);
             req.onerror = () => reject(req.error);
           });
-          if (data != null) return data;
-        } finally {
-          db.close();
-        }
-      } catch (err) {
-        console.warn(`Songbook: ${logName} IndexedDB load failed, trying localStorage —`, err);
-      }
-      try {
-        const raw = localStorage.getItem(localStorageKey);
-        return raw ? JSON.parse(raw) : null;
-      } catch (err) {
-        console.warn(`Songbook: ${logName} localStorage load failed —`, err);
-        return null;
-      }
+        } finally { db.close(); }
+      } catch (_) {}
+      const local = mirror();
+      const record = !stored || (local?._revision || 0) > (stored._revision || 0) ? local : stored;
+      if (!record) return null;
+      const { _revision, ...value } = record;
+      lastRevision = Math.max(lastRevision, Number(_revision) || 0);
+      return value;
     },
-
-    // Resolves true if at least one copy (localStorage or IndexedDB) was
-    // written, false if both failed (full storage, private mode, storage
-    // blocked). It never throws, so callers decide what to tell the person.
-    async save(data) {
-      let saved = false;
-      try {
-        localStorage.setItem(localStorageKey, JSON.stringify(data));
-        saved = true;
-      } catch (err) {
-        console.warn(`Songbook: ${logName} localStorage save failed —`, err);
-      }
-      try {
-        const db = await openDb();
-        try {
-          await new Promise((resolve, reject) => {
-            const tx = db.transaction(storeName, 'readwrite');
-            tx.objectStore(storeName).put(data, key);
-            tx.oncomplete = resolve;
-            tx.onerror = () => reject(tx.error);
-            tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
-          });
-          saved = true;
-        } finally {
-          db.close();
-        }
-      } catch (err) {
-        console.warn(`Songbook: ${logName} IndexedDB save failed${saved ? ' (localStorage mirror still saved)' : ''} —`, err);
-      }
-      return saved;
+    save(value) {
+      lastRevision = Math.max(Date.now(), lastRevision + 1, (Number(mirror()?._revision) || 0) + 1);
+      const record = JSON.parse(JSON.stringify({ ...value, _revision: lastRevision }));
+      const pending = queued.then(() => write(record));
+      queued = pending.catch(() => {});
+      return pending;
     },
   };
 }
-/* @end:createMirroredKeyValueStorage */
 
-/* @begin:genPlaylistId */
 function genPlaylistId() {
   return 'pl_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
-/* @end:genPlaylistId */
 
-/* @begin:normalizePlaylistData */
 function normalizePlaylistData(data) {
   if (!isPlainObject(data) || !isPlainObject(data.byId) || !isPlainObject(data.byId.favorites)) {
     throw new Error('not a playlists export file');
@@ -1154,9 +637,7 @@ function normalizePlaylistData(data) {
 
   return { ...data, order, byId };
 }
-/* @end:normalizePlaylistData */
 
-/* @begin:loadPlaylists */
 async function loadPlaylists() {
   const saved = await PlaylistStorage.load();
   if (saved) {
@@ -1172,9 +653,7 @@ async function loadPlaylists() {
     byId: { favorites: { id: 'favorites', name: '', isFavorites: true, songs: [] } },
   };
 }
-/* @end:loadPlaylists */
 
-/* @begin:reportSaveResult */
 // Playlists and labels live only on this device. If neither storage accepted
 // a save, say so instead of letting the change look saved and vanish later.
 // Shown at most once every 8 s so a burst of edits doesn't stack messages.
@@ -1187,16 +666,10 @@ function reportSaveResult(saved) {
   }
   return false;
 }
-/* @end:reportSaveResult */
 
-/* @begin:persistPlaylists */
 function persistPlaylists() {
-  PlaylistStorage.save(state.playlists).then(reportSaveResult); // the UI never waits on this
+  PlaylistStorage.save(state.playlists).catch(() => reportSaveResult(false)); // the UI never waits on this
 }
-/* @end:persistPlaylists */
-
-/* @begin:exportPlaylists */
-
 
 // Manual export/import: browser storage (IndexedDB/localStorage) is
 // scoped to one browser on the device, so it's the honest way to carry
@@ -1207,49 +680,39 @@ async function exportPlaylists() {
   const result = await NGPlatform.saveFile({ filename: 'ngworship-playlists.json', mime: 'application/json', text: JSON.stringify(state.playlists, null, 2) });
   if (result !== 'cancelled') showToast(t('toastPlaylistsExported'));
 }
-/* @end:exportPlaylists */
 
-/* @begin:importPlaylistsFromFile */
 async function importPlaylistsFromFile(file) {
   try {
     const text = await file.text();
     const cleanData = normalizePlaylistData(JSON.parse(text));
+    if (!window.confirm(t('replacePlaylistsConfirm', state.playlists.order.length, cleanData.order.length))) return;
+
+    await PlaylistStorage.save(cleanData);
     state.playlists = cleanData;
-    const saved = await PlaylistStorage.save(cleanData);
     if (state.currentPage === 'playlists') renderPlaylistsList();
     if (state.currentPage === 'playlist-view') renderPlaylistView();
     if (state.activeSong) updateFavoriteButtonUI();
-    // Imported and usable now, but not saved: say that instead of "imported".
-    if (saved) showToast(t('toastPlaylistsImported'));
-    else reportSaveResult(false);
+    showToast(t('toastPlaylistsImported'));
   } catch (err) {
     console.error('Songbook: playlist import failed —', err);
     showToast(t('toastPlaylistsImportFailed'));
   }
 }
-/* @end:importPlaylistsFromFile */
 
-/* @begin:getPlaylist */
 function getPlaylist(id) {
   return state.playlists.byId[id] || null;
 }
-/* @end:getPlaylist */
 
-/* @begin:playlistDisplayName */
 function playlistDisplayName(pl) {
   return pl.isFavorites ? t('favoritesName') : pl.name;
 }
-/* @end:playlistDisplayName */
 
-/* @begin:findSongByRef */
 function findSongByRef(sourceKey, songId) {
   const source = state.sources[sourceKey];
   if (!source) return null;
   return source.songs.find(s => s.id === songId) || null;
 }
-/* @end:findSongByRef */
 
-/* @begin:sourceHasSongNumbers */
 function sourceHasSongNumbers(sourceKey) {
   // User Songs never have songbook numbers. DB_SOURCES only contains the
   // packaged databases, so falling back to {} used to make `user` look like
@@ -1257,9 +720,7 @@ function sourceHasSongNumbers(sourceKey) {
   if (sourceKey === SONGBOOK_SOURCE) return SOURCE_REGISTRY.selectionHasNumbers(state.selectedDbSources);
   return !!(DB_SOURCES[sourceKey] && DB_SOURCES[sourceKey].hasNumbers === true);
 }
-/* @end:sourceHasSongNumbers */
 
-/* @begin:getUserSongPlaylistMemberships */
 function getUserSongPlaylistMemberships(songId) {
   const ids = [];
   Object.values(state.playlists.byId || {}).forEach(pl => {
@@ -1268,9 +729,7 @@ function getUserSongPlaylistMemberships(songId) {
   });
   return ids;
 }
-/* @end:getUserSongPlaylistMemberships */
 
-/* @begin:removeUserSongFromAllPlaylists */
 function removeUserSongFromAllPlaylists(songId) {
   let changed = false;
   Object.values(state.playlists.byId || {}).forEach(pl => {
@@ -1284,9 +743,7 @@ function removeUserSongFromAllPlaylists(songId) {
   if (changed) persistPlaylists();
   return changed;
 }
-/* @end:removeUserSongFromAllPlaylists */
 
-/* @begin:restoreUserSongPlaylistMemberships */
 function restoreUserSongPlaylistMemberships(songId, playlistIds) {
   if (!Array.isArray(playlistIds) || !playlistIds.length) return false;
   let changed = false;
@@ -1299,10 +756,6 @@ function restoreUserSongPlaylistMemberships(songId, playlistIds) {
   if (changed) persistPlaylists();
   return changed;
 }
-/* @end:restoreUserSongPlaylistMemberships */
-
-/* @begin:repairTrashedUserSongPlaylistRefs */
-
 
 // v4.2.41 intentionally kept playlist references while a User Song sat in
 // Trash. v4.2.42 changes that contract: deleted songs no longer count or
@@ -1310,7 +763,8 @@ function restoreUserSongPlaylistMemberships(songId, playlistIds) {
 // one-time-safe repair migrates already-deleted songs by recording those
 // old memberships on each Trash entry before removing the dangling refs.
 async function repairTrashedUserSongPlaylistRefs() {
-  const trashById = new Map(state.trashSongs.map(entry => [entry.id, entry]));
+  const liveIds = new Set(state.sources.user.songs.map(song => song.id));
+  const trashById = new Map(state.trashSongs.filter(entry => !liveIds.has(entry.id)).map(entry => [entry.id, entry]));
   if (!trashById.size) return;
 
   const changedEntries = new Map();
@@ -1348,12 +802,11 @@ async function repairTrashedUserSongPlaylistRefs() {
   }
   if (playlistsChanged) persistPlaylists();
 }
-/* @end:repairTrashedUserSongPlaylistRefs */
 
-/* @begin:playlistSongCount */
 function playlistSongCount(pl) {
   if (!pl || !Array.isArray(pl.songs)) return 0;
-  const trashedIds = new Set(state.trashSongs.map(song => song.id));
+  const liveIds = new Set(state.sources.user.songs.map(song => song.id));
+  const trashedIds = new Set(state.trashSongs.filter(song => !liveIds.has(song.id)).map(song => song.id));
   return pl.songs.reduce((count, ref) => {
     // Defensive display-layer guard for installs upgrading from an older
     // build before its repair write has completed. Official/lazy sources
@@ -1362,51 +815,39 @@ function playlistSongCount(pl) {
     return count + 1;
   }, 0);
 }
-/* @end:playlistSongCount */
 
-/* @begin:isSongInPlaylist */
 function isSongInPlaylist(playlistId, sourceKey, songId) {
   const pl = getPlaylist(playlistId);
   if (!pl) return false;
   return pl.songs.some(ref => ref.sourceKey === sourceKey && ref.songId === songId);
 }
-/* @end:isSongInPlaylist */
 
-/* @begin:addSongToPlaylist */
 function addSongToPlaylist(playlistId, sourceKey, songId) {
   const pl = getPlaylist(playlistId);
   if (!pl || isSongInPlaylist(playlistId, sourceKey, songId)) return;
   pl.songs.push({ sourceKey, songId });
   persistPlaylists();
 }
-/* @end:addSongToPlaylist */
 
-/* @begin:removeSongFromPlaylist */
 function removeSongFromPlaylist(playlistId, sourceKey, songId) {
   const pl = getPlaylist(playlistId);
   if (!pl) return;
   pl.songs = pl.songs.filter(ref => !(ref.sourceKey === sourceKey && ref.songId === songId));
   persistPlaylists();
 }
-/* @end:removeSongFromPlaylist */
 
-/* @begin:toggleSongInPlaylist */
 function toggleSongInPlaylist(playlistId, sourceKey, songId) {
   const nowIn = !isSongInPlaylist(playlistId, sourceKey, songId);
   if (nowIn) addSongToPlaylist(playlistId, sourceKey, songId);
   else removeSongFromPlaylist(playlistId, sourceKey, songId);
   return nowIn;
 }
-/* @end:toggleSongInPlaylist */
 
-/* @begin:toggleFavorite */
 function toggleFavorite(sourceKey, songId) {
   const nowFav = toggleSongInPlaylist('favorites', sourceKey, songId);
   return nowFav;
 }
-/* @end:toggleFavorite */
 
-/* @begin:createPlaylist */
 function createPlaylist(name) {
   const id = genPlaylistId();
   state.playlists.byId[id] = { id, name, isFavorites: false, songs: [], createdAt: Date.now() };
@@ -1414,18 +855,14 @@ function createPlaylist(name) {
   persistPlaylists();
   return id;
 }
-/* @end:createPlaylist */
 
-/* @begin:renamePlaylist */
 function renamePlaylist(id, name) {
   const pl = getPlaylist(id);
   if (!pl || pl.isFavorites) return;
   pl.name = name;
   persistPlaylists();
 }
-/* @end:renamePlaylist */
 
-/* @begin:deletePlaylist */
 function deletePlaylist(id) {
   const pl = getPlaylist(id);
   if (!pl || pl.isFavorites) return;
@@ -1433,33 +870,22 @@ function deletePlaylist(id) {
   state.playlists.order = state.playlists.order.filter(pid => pid !== id);
   persistPlaylists();
 }
-/* @end:deletePlaylist */
 
-/* @begin:loadPersonalLabels */
 async function loadPersonalLabels() {
   const saved = await LabelStorage.load();
   state.personalLabels = (saved && saved.bySongRef) ? saved : { bySongRef: {} };
 }
-/* @end:loadPersonalLabels */
-
-/* @begin:persistPersonalLabels */
-
 
 // Fire-and-forget, like persistPlaylists() — every call site already
 // updates state.personalLabels synchronously first, so the UI never
 // waits on this.
 function persistPersonalLabels() {
-  LabelStorage.save(state.personalLabels).then(reportSaveResult);
+  LabelStorage.save(state.personalLabels).catch(() => reportSaveResult(false));
 }
-/* @end:persistPersonalLabels */
 
-/* @begin:songRefKey */
 function songRefKey(sourceKey, songId) {
   return `${sourceKey}:${songId}`;
 }
-/* @end:songRefKey */
-
-/* @begin:labelDisplayText */
 
 // Display text for a label value — a preset's stable key gets translated;
 // anything else is a person's own free-typed text, shown exactly as they
@@ -1468,10 +894,6 @@ function labelDisplayText(label) {
   const key = LABEL_PRESET_TRANSLATION_KEYS[label];
   return key ? t(key) : label;
 }
-/* @end:labelDisplayText */
-
-/* @begin:effectiveLabels */
-
 
 // The label chips actually shown for a song: whatever's personally
 // assigned, plus anything already baked into the song's own (currently
@@ -1481,10 +903,6 @@ function effectiveLabels(sourceKey, songId, song) {
   const builtIn = (song && song.labels) || [];
   return Array.from(new Set([...builtIn, ...personal]));
 }
-/* @end:effectiveLabels */
-
-/* @begin:markSongListLabelsStale */
-
 
 // Label edits can happen while the Songbook page is hidden behind a song
 // view. Mark its DOM snapshot stale so returning to the list re-evaluates an
@@ -1494,10 +912,6 @@ function markSongListLabelsStale(sourceKey) {
   const listEl = document.getElementById('song-list');
   if (listEl) listEl.dataset.renderLabelFilter = '__stale__';
 }
-/* @end:markSongListLabelsStale */
-
-/* @begin:addPersonalLabel */
-
 
 // Adds/removes one label at a time, applied immediately — used by the
 // song-view "Edit labels" modal (openEditLabelsModal), matching how
@@ -1513,9 +927,7 @@ function addPersonalLabel(sourceKey, songId, label) {
   persistPersonalLabels();
   markSongListLabelsStale(sourceKey);
 }
-/* @end:addPersonalLabel */
 
-/* @begin:removePersonalLabel */
 function removePersonalLabel(sourceKey, songId, label) {
   const key = songRefKey(sourceKey, songId);
   const current = state.personalLabels.bySongRef[key];
@@ -1526,9 +938,6 @@ function removePersonalLabel(sourceKey, songId, label) {
   persistPersonalLabels();
   markSongListLabelsStale(sourceKey);
 }
-/* @end:removePersonalLabel */
-
-/* @begin:setPersonalLabels */
 
 // Replaces a song's whole personal-label set in one go — used by the Song
 // Editor (see openSongEditor/saveSongFromEditor), which holds label edits
@@ -1541,10 +950,6 @@ function setPersonalLabels(sourceKey, songId, labels) {
   persistPersonalLabels();
   markSongListLabelsStale(sourceKey);
 }
-/* @end:setPersonalLabels */
-
-/* @begin:allPersonalLabelValues */
-
 
 // Every label personally assigned to ANY song, official or user — feeds
 // the label picker's "previously used" suggestions so a person's own
@@ -1555,10 +960,6 @@ function allPersonalLabelValues() {
   Object.values(state.personalLabels.bySongRef).forEach(arr => arr.forEach(l => set.add(l)));
   return set;
 }
-/* @end:allPersonalLabelValues */
-
-/* @begin:matchesSongLabelFilter */
-
 
 // Main Songbook label filter. A song passes when no filter is active or
 // when it carries at least one selected label (OR semantics). Search text is
@@ -1569,10 +970,7 @@ function matchesSongLabelFilter(song, sourceKey) {
   const labels = effectiveLabels(sourceKey, song.id, song);
   return state.songLabelFilters.some(selected => labels.includes(selected));
 }
-/* @end:matchesSongLabelFilter */
 
-
-/* @begin:readSongsRefreshed */
 // When each library was last refreshed from the network by the Refresh button.
 // Only a manual refresh counts: background sync reads the installed copy.
 const SONGS_REFRESHED_KEY = 'ngw_songs_refreshed';
@@ -1582,18 +980,14 @@ function readSongsRefreshed() {
     return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
   } catch (_) { return {}; }
 }
-/* @end:readSongsRefreshed */
 
-/* @begin:markSongsRefreshed */
 function markSongsRefreshed(sourceKey) {
   const saved = readSongsRefreshed();
   saved[sourceKey] = Date.now();
   try { localStorage.setItem(SONGS_REFRESHED_KEY, JSON.stringify(saved)); } catch (_) {}
   updateReloadRowSub();
 }
-/* @end:markSongsRefreshed */
 
-/* @begin:loadAnnouncements */
 // Live notices are completely optional: no startup dependency, no app cache.
 const ANNOUNCEMENT_CHECK_MS = 5 * 60 * 1000;
 const ANNOUNCEMENT_TIMEOUT_MS = 5000;
@@ -1619,4 +1013,3 @@ async function loadAnnouncements({ force = false } = {}) {
     renderAnnouncements();
   }
 }
-/* @end:loadAnnouncements */

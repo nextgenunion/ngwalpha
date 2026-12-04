@@ -23,15 +23,12 @@ for (const [folder, count] of Object.entries(databases)) {
     assert.deepEqual(JSON.parse(read(`data/${folder}/${song.id}.json`)), song, `${folder}: ${song.id} differs from bundle`);
   }
 }
-const registry = read('js/song-sources.js');
-assert.match(registry, /english:\s*Object\.freeze\([\s\S]*?bundlePrimary:\s*true/);
 const app = require('./read_application.cjs').readApplication();
-assert.match(app, /if \(DB_SOURCES\[sourceKey\]\.bundlePrimary\) \{/);
-assert.match(app, /const shouldSync = !bundlePrimary &&/);
-assert.match(app, /if \(bundlePrimary\) \{[\s\S]*?await fetchSongBundleSnapshot\(sourceKey\)/);
+assert.match(app, /await fetchSongBundleSnapshot\(sourceKey, \{ forceRefresh \}\)/);
+assert.doesNotMatch(app, /fetchIndividualSongData|syncSongDataFromIndividuals/);
 const css = require('./read_stylesheet.cjs').readStylesheet().css;
 assert.match(css, /\.seg-toggle \{[^}]*--seg-inset:\s*2px;[^}]*padding:\s*var\(--seg-inset\);/);
 assert.match(css, /\.seg-toggle-thumb \{[^}]*top:\s*var\(--seg-inset\);\s*bottom:\s*var\(--seg-inset\);\s*left:\s*var\(--seg-inset\);/);
 assert.match(css, /\.db-picker-tabs\.seg-toggle\s*\{\s*--seg-inset:\s*3px;\s*\}/);
 console.log('English 3,143 + remaining 2,488 songs: bundle, IDs, manifest, individual songs PASS');
-console.log('English bundle-primary code path and DB selector shared inset PASS');
+console.log('Bundle-only code path and DB selector shared inset PASS');

@@ -3,17 +3,12 @@
 // Definitions only: app.js keeps initialization order and event registration.
 // @begin/@end comments let source-based tests read the current implementations.
 
-/* @begin:t */
 function t(key, ...args) {
   const dict = (window.SONGBOOK_LANG && window.SONGBOOK_LANG[state.lang]) || {};
   const entry = dict[key];
   if (typeof entry === 'function') return entry(...args);
   return entry !== undefined ? entry : key;
 }
-/* @end:t */
-
-/* @begin:refreshLangPicker */
-
 
 // ---------------------------------------------------------
 // Preferences (persisted locally — offline-first, no cloud)
@@ -29,7 +24,7 @@ function t(key, ...args) {
 // and leave the already-chosen language alone.
 function refreshLangPicker({ isInit = false } = {}) {
   const savedLang = localStorage.getItem('sb-ui-lang');
-  let available = Object.keys(window.SONGBOOK_LANG || {});
+  let available = Object.keys(window.SONGBOOK_DICTIONARIES);
   // "mn2" (traditional Mongolian script) is always loaded (see the
   // <script> tags in index.html) so its data is ready the instant the
   // developer toggle turns it on, but it stays out of the picker itself —
@@ -45,7 +40,7 @@ function refreshLangPicker({ isInit = false } = {}) {
   ];
 
   if (isInit) {
-    state.lang = (savedLang && available.includes(savedLang)) ? savedLang
+    state.lang = (window.SONGBOOK_LANG[savedLang] && available.includes(savedLang)) ? savedLang
       : (available.includes(window.SONGBOOK_DEFAULT_LANG) ? window.SONGBOOK_DEFAULT_LANG : orderedLangs[0]);
   } else if (!available.includes(state.lang)) {
     // The toggle just turned off while mn2 was the active language —
@@ -62,9 +57,7 @@ function refreshLangPicker({ isInit = false } = {}) {
   if (currentLangName) currentLangName.textContent = window.SONGBOOK_LANG[state.lang]?.meta?.name || state.lang;
   return orderedLangs;
 }
-/* @end:refreshLangPicker */
 
-/* @begin:loadPrefs */
 function loadPrefs() {
   const theme = localStorage.getItem('sb-theme') === 'dark' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', theme);
@@ -153,18 +146,12 @@ function loadPrefs() {
   state.multiDbSelect = localStorage.getItem('sb-db-multi') === 'true' || selected.length > 1;
   applyDbSelection(selected, { primary: resolvedDb });
 }
-/* @end:loadPrefs */
 
-/* @begin:applyFontSizes */
 function applyFontSizes() {
   syncSizeSliders();
   document.documentElement.style.setProperty('--lyrics-size', state.lyricsSize + 'rem');
   document.documentElement.style.setProperty('--chord-size', state.chordSize + 'rem');
 }
-/* @end:applyFontSizes */
-
-/* @begin:applyChordStyle */
-
 
 // Chip (default, unchanged for existing users until they opt in) vs. text
 // chord display — see the .chord-tag / html[data-chord-style="text"] rules
@@ -178,10 +165,6 @@ function applyChordStyle() {
   });
   positionSegToggleThumb(document.getElementById('chord-style-toggle'));
 }
-/* @end:applyChordStyle */
-
-/* @begin:applyHideChords */
-
 
 // The Show chords switch is checked when visible. Keep the existing
 // hide-chords preference so saved choices survive this UI change.
@@ -198,18 +181,12 @@ function applyHideChords() {
   const row = document.getElementById('chord-style-row');
   if (row) row.classList.toggle('is-disabled', state.hideChords);
 }
-/* @end:applyHideChords */
 
-/* @begin:applyTextSizeVisibility */
 function applyTextSizeVisibility() {
   document.documentElement.setAttribute('data-show-text-size', String(state.showTextSize));
   const toggle = document.getElementById('text-size-visibility-toggle');
   if (toggle) toggle.setAttribute('aria-checked', String(state.showTextSize));
 }
-/* @end:applyTextSizeVisibility */
-
-/* @begin:applyNoteNames */
-
 
 // Display-only note names. Chord symbols and all stored song data remain unchanged.
 function applyNoteNames() {
@@ -218,10 +195,6 @@ function applyNoteNames() {
   if (select) select.value = state.noteNames;
   if (window.ChordFinder) window.ChordFinder.refreshNoteNames();
 }
-/* @end:applyNoteNames */
-
-/* @begin:applyLyricsWeight */
-
 
 // Lyrics style (Settings → Songs → Display settings): font weight for lyric text only —
 // see the html[data-lyrics-weight] rules by .lyric-word in style.css.
@@ -233,10 +206,6 @@ function applyLyricsWeight() {
   });
   positionSegToggleThumb(document.getElementById('lyrics-weight-toggle'));
 }
-/* @end:applyLyricsWeight */
-
-/* @begin:applyLyricsSpacing */
-
 
 // Line spacing (Settings → Songs → Display settings): vertical rhythm between lyric
 // lines only — general app UI spacing is untouched. See the
@@ -249,10 +218,6 @@ function applyLyricsSpacing() {
   });
   positionSegToggleThumb(document.getElementById('lyrics-spacing-toggle'));
 }
-/* @end:applyLyricsSpacing */
-
-/* @begin:applyLyricsWordSpacing */
-
 
 // Word spacing is intentionally independent from vertical line spacing.
 // It only changes the horizontal column gap between rendered lyric-word
@@ -264,10 +229,6 @@ function applyLyricsWordSpacing() {
   });
   positionSegToggleThumb(document.getElementById('lyrics-word-spacing-toggle'));
 }
-/* @end:applyLyricsWordSpacing */
-
-/* @begin:applySongListView */
-
 
 // Songbook list view (Settings → Songs → Display settings): how the Songbook's own list
 // (#song-list) lays out its rows — 'list' (default), 'compact' (denser
@@ -290,10 +251,6 @@ function applySongListView() {
   // resolve live geometry for List, Compact and Tiles.
   renderSongList();
 }
-/* @end:applySongListView */
-
-/* @begin:applyLandscapeMode */
-
 
 // Landscape mode (Settings → Appearance): opt-in. Rotating a phone
 // sideways leaves very little vertical room (roughly 360–430px tall)
@@ -310,10 +267,6 @@ function applyLandscapeMode() {
   const toggle = document.getElementById('landscape-mode-toggle');
   if (toggle) toggle.setAttribute('aria-checked', String(state.landscapeMode));
 }
-/* @end:applyLandscapeMode */
-
-/* @begin:applyHideVerseNumbers */
-
 
 // Developer options → Display → "Hide verse numbers": hides only the
 // plain sequence badge (.lyric-section-index — "1", "2", "3"…) that
@@ -330,9 +283,7 @@ function applyHideVerseNumbers() {
   const toggle = document.getElementById('dev-hide-verse-numbers-toggle');
   if (toggle) toggle.setAttribute('aria-checked', String(state.hideVerseNumbers));
 }
-/* @end:applyHideVerseNumbers */
 
-/* @begin:applyHideSectionLabels */
 // Display settings → "Hide section labels": hides the explicit gray labels
 // (.lyric-section-label — "Verse 1:", "Chorus:", "Bridge:") and nothing else.
 // Same attribute-driven pattern as applyHideVerseNumbers(): an attribute on
@@ -342,9 +293,7 @@ function applyHideSectionLabels() {
   const toggle = document.getElementById('hide-section-labels-toggle');
   if (toggle) toggle.setAttribute('aria-checked', String(state.hideSectionLabels));
 }
-/* @end:applyHideSectionLabels */
 
-/* @begin:applyTextSizeSliders */
 // Developer options → Display → "Text size sliders": shows the slider
 // version of the song page's lyric/chord size controls instead of the
 // A−/A+ chips. Attribute-driven like applyHideVerseNumbers(): CSS picks
@@ -355,9 +304,7 @@ function applyTextSizeSliders() {
   if (toggle) toggle.setAttribute('aria-checked', String(state.textSizeSliders));
   applyFontSizes();
 }
-/* @end:applyTextSizeSliders */
 
-/* @begin:syncSizeSliders */
 // The browser snaps older sizes to the nearest slider step. Use that same
 // value for rendering while sliders are enabled, so the thumb and text agree.
 function syncSizeSliders() {
@@ -371,10 +318,6 @@ function syncSizeSliders() {
     el.style.setProperty('--p', Math.max(0, Math.min(100, pct)) + '%');
   });
 }
-/* @end:syncSizeSliders */
-
-/* @begin:isSheetMusicProductionEnabled */
-
 
 // ---------------------------------------------------------
 // Sheet Music (WIP / future-ready)
@@ -388,16 +331,10 @@ function isSheetMusicProductionEnabled() {
   const cfg = window.SONGBOOK_APP_CONFIG || {};
   return !!(cfg.features && cfg.features.sheetMusic === true);
 }
-/* @end:isSheetMusicProductionEnabled */
 
-/* @begin:isSheetMusicFeatureEnabled */
 function isSheetMusicFeatureEnabled() {
   return isSheetMusicProductionEnabled() || state.devSheetMusic;
 }
-/* @end:isSheetMusicFeatureEnabled */
-
-/* @begin:unlockDevOptions */
-
 
 // ---------------------------------------------------------
 // Developer options — its own dedicated page (#page-dev-options), same
@@ -426,9 +363,7 @@ function unlockDevOptions() {
   if (navRow) navRow.hidden = false;
   showToast(t('toastDevUnlocked'));
 }
-/* @end:unlockDevOptions */
 
-/* @begin:bindDevOptionsUnlock */
 function bindDevOptionsUnlock() {
   const icon = document.querySelector('.about-logo');
   if (!icon) return;
@@ -443,10 +378,6 @@ function bindDevOptionsUnlock() {
     }
   });
 }
-/* @end:bindDevOptionsUnlock */
-
-/* @begin:applyDevOptions */
-
 
 // Applies the current value of each developer toggle to the parts of the
 // app they affect, and syncs the switches' own visual state. Called once
@@ -513,9 +444,7 @@ function applyDevOptions() {
   if (dotsToggle) dotsToggle.setAttribute('aria-checked', String(state.devSliderDots));
 
 }
-/* @end:applyDevOptions */
 
-/* @begin:initDevOptions */
 function initDevOptions() {
   bindDevOptionsUnlock();
   document.getElementById('dev-preview-dialog-btn').addEventListener('click', () => previewAnnouncement('dialog'));
@@ -564,10 +493,6 @@ function initDevOptions() {
   // slider dots must be hidden *before* the user first opens Settings.
   applyDevOptions();
 }
-/* @end:initDevOptions */
-
-/* @begin:applyLanguage */
-
 
 // ---------------------------------------------------------
 // Language: apply the active language to every labeled element
@@ -788,9 +713,7 @@ function applyLanguage() {
   if (window.ChordFinder) window.ChordFinder.refreshLanguage();
   updateReloadRowSub();
 }
-/* @end:applyLanguage */
 
-/* @begin:updateReloadRowSub */
 // Subtitle of "Refresh song database": the plain description until the person
 // has refreshed, then the date (oldest of the selected libraries, so it never
 // claims more than is true).
@@ -807,9 +730,7 @@ function updateReloadRowSub() {
   catch (_) { text = when.toLocaleDateString(); }
   el.textContent = t('reloadSubUpdated', text);
 }
-/* @end:updateReloadRowSub */
 
-/* @begin:bindSettings */
 function bindSettings() {
   document.getElementById('song-display-back-btn').addEventListener('click', () => history.back());
 
@@ -977,9 +898,12 @@ function bindSettings() {
 
   document.getElementById('ui-lang-select').addEventListener('click', () => {
     const languages = refreshLangPicker().map(code => ({
-      value: code, label: window.SONGBOOK_LANG[code]?.meta?.name || code, lang: code,
+      value: code, label: window.SONGBOOK_DICTIONARIES[code][0], lang: code,
     }));
-    openChoiceModal(t('uiLangTitle'), languages, state.lang, code => {
+    openChoiceModal(t('uiLangTitle'), languages, state.lang, async code => {
+      try {
+        if (!window.SONGBOOK_LANG[code]) await loadOptionalScript(window.SONGBOOK_DICTIONARIES[code][1]);
+      } catch (error) { featureLoadFailed(error); return; }
       state.lang = code;
       localStorage.setItem('sb-ui-lang', code);
       refreshLangPicker();
@@ -989,5 +913,4 @@ function bindSettings() {
 
   document.getElementById('db-nav-row').addEventListener('click', openDbPickerModal);
 }
-/* @end:bindSettings */
 

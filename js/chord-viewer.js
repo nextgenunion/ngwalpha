@@ -21,6 +21,7 @@
   function bind({
     rootId = 'lyrics-container',
     openModal,
+    prepare,
     renderChord,
     renderVoicings,
     unavailableText,
@@ -49,7 +50,12 @@
     const hasInstrumentSwitch = typeof guitarText === 'function' && typeof pianoText === 'function';
     let nativeDoubleOrigin = null;
 
-    function openViewer(chordName, saved = {}, origin = null) {
+    async function openViewer(chordName, saved = {}, origin = null) {
+      const pending = prepare?.();
+      if (pending) {
+        try { await pending; } catch (error) { featureLoadFailed(error); return; }
+        if (origin?.chord && !origin.chord.isConnected) return;
+      }
       const symbol = String(chordName || '').trim();
       if (!symbol || !isActive()) return;
 

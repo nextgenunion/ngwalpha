@@ -11,7 +11,7 @@ assert.ok(a > 0 && b > a, 'maker pure block present');
 const ctx = vm.createContext({ String, Object, Date, Number, Array });
 vm.runInContext(html.slice(a, b), ctx);
 const ui = fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8');
-const s = ui.indexOf('function ngwResolveAnnouncement('), e = ui.indexOf('/* @begin:renderAnnouncements */', s);
+const s = ui.indexOf('function ngwResolveAnnouncement('), e = ui.indexOf('function renderAnnouncements(', s);
 const rctx = vm.createContext({ resolve: null, Map, String, Object, Array });
 vm.runInContext(ui.slice(s, e) + '\nresolve = ngwResolveAnnouncement;', rctx);
 const now = new Date(2026, 10, 24, 9, 5, 7);

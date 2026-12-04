@@ -323,6 +323,8 @@ window.SONGBOOK_LANG.mn = {
   toastPlaylistsExported: "Жагсаалтуудыг амжилттай хууллаа",
   toastPlaylistsImported: "Жагсаалтуудыг амжилттай татлаа",
   toastPlaylistsImportFailed: "Файлыг татаж чадсангүй",
+  replacePlaylistsConfirm: (current, incoming) => `Дуртай дуунуудын жагсаалт болон бусад бүх жагсаалтыг нөөц файлаар солих уу? Одоогийн жагсаалтын тоо: ${current}. Нөөц файл дахь жагсаалтын тоо: ${incoming}.`,
+  replaceUserSongsConfirm: (current, incoming) => `Миний дуунуудыг бүгдийг нь нөөц файлаар солих уу? Одоогийн дууны тоо: ${current}. Нөөц файл дахь дууны тоо: ${incoming}.`,
   toastSaveFailed: "Төхөөрөмжид хадгалж чадсангүй — аппыг хаавал өөрчлөлт алдагдаж магадгүй",
   toastUserSongsExported: "Миний дуунуудыг файл болголоо",
   toastUserSongsImported: "Миний дуунуудыг файлаас орууллаа",

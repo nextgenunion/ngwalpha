@@ -323,6 +323,8 @@ window.SONGBOOK_LANG.kr = {
   toastPlaylistsExported: "재생목록을 내보냈습니다",
   toastPlaylistsImported: "재생목록을 가져왔습니다",
   toastPlaylistsImportFailed: "파일을 가져오지 못했습니다",
+  replacePlaylistsConfirm: (current, incoming) => `즐겨찾기를 포함한 모든 재생목록을 이 백업으로 바꾸시겠습니까? 현재 목록: ${current}개. 백업에 있는 목록: ${incoming}개.`,
+  replaceUserSongsConfirm: (current, incoming) => `내 곡을 모두 이 백업으로 바꾸시겠습니까? 현재 곡: ${current}개. 백업에 있는 곡: ${incoming}개.`,
   toastSaveFailed: "이 기기에 저장하지 못했습니다 — 앱을 닫으면 변경 내용이 사라질 수 있어요",
   toastUserSongsExported: "내 곡을 내보냈습니다",
   toastUserSongsImported: "내 곡을 가져왔습니다",

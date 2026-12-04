@@ -1,8 +1,11 @@
 // Complete offline installation. The active worker/cache remain usable
 // until every required asset and the complete shipped songbooks are saved.
 // No optional network/font warmup is allowed to hold activation open.
-importScripts('./version.js');
-const CACHE_VERSION = self.SONGBOOK_CACHE_VERSION;
+importScripts('./version.js', './offline-assets.js');
+const scopeUrl = new URL('./', self.location.href);
+const cachePrefix = 'ngworship:' + scopeUrl.pathname + ':';
+const CACHE_VERSION = cachePrefix + self.SONGBOOK_CACHE_VERSION;
+const revisionKey = new URL('./offline-assets-revisions', scopeUrl).href;
 
 const REQUIRED_OFFLINE = [
   './',
@@ -28,10 +31,14 @@ const REQUIRED_OFFLINE = [
   './css/14-presentation.css',
   './version.js',
   './js/app.js',
+  './js/optional-scripts.js',
+  './js/windowed-list.js',
   './js/platform.js',
   './js/song-engine.js',
   './js/data.js',
   './js/settings.js',
+  './js/song-editor.js',
+  './js/playlists-ui.js',
   './js/ui.js',
   './js/chord-core.js',
   './js/chord-finder.js',
@@ -52,7 +59,6 @@ const REQUIRED_OFFLINE = [
   './icons/favicon-32.png',
   './icons/app-icon-512.png',
   './icons/app-icon-maskable.png',
-  './icons/app-icon.png',
   './icons/splash-logo.webp',
   './icons/svg/back-arrow.svg',
   './icons/svg/brand-music-note.svg',
@@ -114,58 +120,41 @@ const REQUIRED_OFFLINE = [
   './fonts/noto-sans_cyrillic-ext-wght-normal.woff2',
   './fonts/noto-sans_cyrillic-wght-normal.woff2',
   './audio/001-esus-ta-mongold-aldarshaach.mp3',
-  './data/english/manifest.json',
-  './data/english/database.json',
-  './data/hymn/manifest.json',
-  './data/hymn/database.json',
-  './data/mongolian/manifest.json',
-  './data/mongolian/database.json',
-  './data/mongolian2/manifest.json',
-  './data/mongolian2/database.json',
-  './data/ko/manifest.json',
-  './data/ko/database.json',
   './data/sheet-music/catalog.js',
   './data/sheet-music/assets/sda/h108-amazing-grace.svg',
 ];
 
-// All shipped libraries have database.json snapshots in REQUIRED_OFFLINE.
-// Leave this empty unless a library needs its individual song files precached
-// as well. Online per-song updates are managed separately by js/data.js.
-const SONG_DB_FOLDERS = [];
+const freshRequest = path => new Request(new URL(path, scopeUrl), { cache: 'reload' });
 
-// Bypass the HTTP cache during installation: a new cache version must not
-// accidentally receive an older HTML/JS response with a long max-age.
-const freshRequest = path => new Request(new URL(path, self.location.href), { cache: 'reload' });
-
-// Downloads the complete offline copy of this release. Used by installation
-// and, if the cache is ever found missing, by repairCache() below.
 async function precacheAll() {
   const cache = await caches.open(CACHE_VERSION);
-  await cache.addAll(REQUIRED_OFFLINE.map(freshRequest));
-  // Optional individual-file precaching. No folders currently opt in; the
-  // required snapshots above provide the initial offline song libraries.
-  for (const folder of SONG_DB_FOLDERS) {
-    const manifest = await cache.match(`./data/${folder}/manifest.json`);
-    const files = await manifest.json();
-    if (!Array.isArray(files) || files.some(file => typeof file !== 'string' || !/^[^/\\]+\.json$/.test(file) || file.includes('..'))) {
-      throw new Error(`Invalid song manifest: ${folder}`);
-    }
-    await cache.addAll(files.map(file => freshRequest(`./data/${folder}/${file}`)));
+  const revisions = self.NGW_ASSET_REVISIONS;
+  const previousKey = (await caches.keys()).filter(key => key.startsWith(cachePrefix) && key !== CACHE_VERSION).at(-1);
+  const previous = previousKey ? await caches.open(previousKey) : null;
+  const previousRevisions = previous
+    ? await previous.match(revisionKey).then(response => response?.json()).catch(() => null)
+    : null;
+  const pending = [];
+  for (const [path, hash] of Object.entries(revisions)) {
+    const request = freshRequest(path);
+    const cached = previousRevisions?.[path] === hash ? await previous.match(request) : null;
+    if (cached) await cache.put(request, cached);
+    else pending.push(request);
   }
+  if (pending.length) await cache.addAll(pending);
+  // Only a complete release can be reused by a later worker.
+  await cache.put(revisionKey, new Response(JSON.stringify(revisions)));
 }
 
 self.addEventListener('install', event => {
-  event.waitUntil((async () => {
-    await precacheAll();
-    // Any failed asset rejects installation. Never catch and activate an
-    // incomplete release; the previous worker still owns its complete cache.
-    await self.skipWaiting();
-  })());
+  // A failed precache rejects installation and leaves the active release in
+  // place. A successful update waits for the old app's tabs/windows to close.
+  event.waitUntil(precacheAll());
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(
-    keys.filter(key => key.startsWith('songbook-') && key !== CACHE_VERSION)
+    keys.filter(key => key.startsWith(cachePrefix) && key !== CACHE_VERSION)
       .map(key => caches.delete(key))
   )).then(() => self.clients.claim()));
 });
@@ -241,21 +230,11 @@ async function installedAssetOrNetwork(request) {
     cached = await cache.match(request, { ignoreSearch: true });
   } catch (_) { /* fall back to the network below */ }
   const url = new URL(request.url);
-  // Keep the existing explicit song-refresh button functional. Ordinary app
-  // startup is cache-first and never reaches this branch.
+  // An explicit refresh must report a network failure, while the installed
+  // bundle remains available to the ordinary offline load path.
   if (url.origin === self.location.origin && url.pathname.includes('/data/') && request.headers.get('X-Force-Refresh') === '1') {
-    // The person pressed Refresh: answer with the real network result. A
-    // failure is reported as a failure (the app keeps its saved songs and
-    // says "Couldn't refresh") instead of silently returning the installed
-    // copy, which used to show "Song database refreshed" when nothing changed.
-    try {
-      const response = await fetch(request);
-      if (response.ok) {
-        const key = new URL(request.url); key.search = '';
-        if (cache) await cache.put(key.href, response.clone());
-      }
-      return response;
-    } catch (_) { return Response.error(); }
+    try { return await fetch(request); }
+    catch (_) { return Response.error(); }
   }
   if (cached) return cachedResponse(request, cached);
   return fetch(request);

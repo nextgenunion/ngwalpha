@@ -327,6 +327,8 @@ window.SONGBOOK_LANG.en = {
   toastPlaylistsExported: "Playlists exported",
   toastPlaylistsImported: "Playlists imported",
   toastPlaylistsImportFailed: "Couldn't import that file",
+  replacePlaylistsConfirm: (current, incoming) => `Replace all playlists, including Favorites, with this backup? Current lists: ${current}. Lists in the backup: ${incoming}.`,
+  replaceUserSongsConfirm: (current, incoming) => `Replace all User Songs with this backup? Current songs: ${current}. Songs in the backup: ${incoming}.`,
   toastSaveFailed: "Couldn't save on this device — changes may be lost when you close the app",
   toastUserSongsExported: "User Songs exported",
   toastUserSongsImported: "User Songs imported",

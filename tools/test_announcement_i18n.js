@@ -11,7 +11,7 @@ const isV5 = version.startsWith('5.');
 const file = path.join(ROOT, isV5 ? 'js/ui.js' : 'js/announcements.js');
 const src = fs.readFileSync(file, 'utf8');
 const start = src.indexOf('function ngwResolveAnnouncement(');
-const end = src.indexOf(isV5 ? '/* @begin:renderAnnouncements */' : 'function seenSet()', start);
+const end = src.indexOf(isV5 ? 'function renderAnnouncements(' : 'function seenSet()', start);
 assert.ok(start >= 0 && end > start, 'Announcement resolver is present');
 const source = src.slice(start, end) + '\nresolve = ngwResolveAnnouncement;';
 const ctx = vm.createContext({resolve: null, Map, String, Object, Array});

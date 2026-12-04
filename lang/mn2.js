@@ -347,6 +347,8 @@ window.SONGBOOK_LANG.mn2 = {
   toastPlaylistsExported: "Жагсаалтуудыг экспортлолоо",
   toastPlaylistsImported: "Жагсаалтуудыг импортлолоо",
   toastPlaylistsImportFailed: "Файлыг импортлож чадсангүй",
+  replacePlaylistsConfirm: (current, incoming) => `Дуртай дуунуудын жагсаалт болон бусад бүх жагсаалтыг нөөц файлаар солих уу? Одоогийн жагсаалтын тоо: ${current}. Нөөц файл дахь жагсаалтын тоо: ${incoming}.`,
+  replaceUserSongsConfirm: (current, incoming) => `Миний дуунуудыг бүгдийг нь нөөц файлаар солих уу? Одоогийн дууны тоо: ${current}. Нөөц файл дахь дууны тоо: ${incoming}.`,
   toastSaveFailed: "Төхөөрөмжид хадгалж чадсангүй — аппыг хаавал өөрчлөлт алдагдаж магадгүй",
   toastUserSongsExported: "Миний дуунуудыг экспортлолоо",
   toastUserSongsImported: "Миний дуунуудыг импортлолоо",

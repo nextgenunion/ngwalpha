@@ -34,27 +34,6 @@ const DEFAULT_DB_SOURCE = SOURCE_REGISTRY.defaultSource;
 const SONGBOOK_SOURCE = '__songbook__';
 const songbookSongSources = new WeakMap();
 
-// Marks the version we're about to reload into as "already seen", so that
-// when app.js re-executes after the reload, versionUpdateBackstop() below
-// sees no mismatch and stays quiet. Called by every code path that already
-// handles an update and is about to reload for it on its own (the normal
-// controllerchange path, and the manual "Reload app" button) — so the
-// backstop only ever fires for what it's actually meant for: a device that
-// somehow never went through one of those normal paths at all. Without
-// this, the backstop can't tell "a normal update just handled this" apart
-// from "nothing has ever updated this device", and reloads a second time
-// after every single normal update, on top of the reload that already
-// handled it.
-function markVersionSeen() {
-  try {
-    localStorage.setItem(SEEN_VERSION_KEY, APP_VERSION);
-  } catch (e) {
-    // localStorage unavailable — the reload still happens either way;
-    // worst case here is the backstop redundantly double-checking on the
-    // next load, not a stuck/stale app.
-  }
-}
-
 // ---------------------------------------------------------
 // Error log: remember the last few unexpected errors on this device so a
 // tester can paste them into a bug report (Settings → Developer → Copy
@@ -247,8 +226,8 @@ const PAGES = {
   'about':          { elId: 'page-about',          navKey: 'settings',  rememberScroll: false, hideNav: true },
   // Built-in tool, opened from Settings → Tools. ChordFinder.init() builds
   // the fretboard once, the first time the page is shown (see js/chord-finder.js).
-  'presentation-settings': { elId: 'page-presentation-settings', navKey: 'settings', rememberScroll: false, hideNav: true, onEnter: () => SongPresentation.settings(t) },
-  'chord-finder':   { elId: 'page-chord-finder',   navKey: 'settings',  rememberScroll: false, hideNav: true, onEnter: () => { if (window.ChordFinder) window.ChordFinder.init(); updateAllSegToggleThumbs({ instant: true }); } },
+  'presentation-settings': { elId: 'page-presentation-settings', navKey: 'settings', rememberScroll: false, hideNav: true, onEnter: () => loadOptionalScript('js/presentation.js').then(() => { if (state.currentPage === 'presentation-settings') window.SongPresentation.settings(t); }).catch(featureLoadFailed) },
+  'chord-finder':   { elId: 'page-chord-finder',   navKey: 'settings',  rememberScroll: false, hideNav: true, onEnter: () => { loadOptionalScript('js/chord-finder.js').then(() => { if (state.currentPage === 'chord-finder') window.ChordFinder.init(); }).catch(featureLoadFailed); updateAllSegToggleThumbs({ instant: true }); } },
   'trash':          { elId: 'page-trash',          navKey: 'settings',  rememberScroll: false, hideNav: true, onEnter: () => renderTrashList() },
   // Only reachable once unlocked (see unlockDevOptions()) — not through
   // history/deep-linking before that, since showPage() itself doesn't
@@ -353,11 +332,6 @@ const ICON_FILES = {
 // Offline completeness is owned by the service worker's atomic install.
 // The page does not maintain a second Cache Storage strategy.
 const iconFileCache = new Map();
-/* @extracted:ui.js:loadIconFile */
-
-/* @extracted:ui.js:injectIcon */
-
-/* @extracted:ui.js:initIcons */
 
 // Social links shown in Settings → About. Leave `url` empty in config.js to
 // hide that icon entirely — nothing else needs to change when these are
@@ -369,10 +343,6 @@ const SOCIAL_ICONS = {
   instagram: { label: 'Instagram', icon: 'social-instagram' },
   website: { label: 'Website', icon: 'social-website' },
 };
-
-/* @extracted:ui.js:renderSocialLinks *//* @extracted:ui.js:renderCredits */
-
-/* @extracted:settings.js:t */
 
 // ---------------------------------------------------------
 // Boot
@@ -397,6 +367,12 @@ function safe(label, fn) {
 }
 
 async function init() {
+  try {
+    const lang = localStorage.getItem('sb-ui-lang');
+    if (Object.hasOwn(window.SONGBOOK_DICTIONARIES, lang) && !window.SONGBOOK_LANG[lang]) {
+      await loadOptionalScript(window.SONGBOOK_DICTIONARIES[lang][1]);
+    }
+  } catch (error) { console.warn(error); }
   safe('initIcons', initIcons);
   const finishSplash = initSplash();
   safe('loadPrefs', loadPrefs);
@@ -497,28 +473,9 @@ async function requestPersistentStorage() {
   } catch (err) {
     console.warn('Songbook: persistent storage request failed —', err);
   }
-}/* @extracted:data.js:dbSourceLabel *//* @extracted:ui.js:updateDbRowSub */
-
-/* @extracted:data.js:isSelectedDbSource */
-
-/* @extracted:data.js:songbookSelectionKey */
-
-/* @extracted:data.js:songSourceKey */
-
-/* @extracted:data.js:songHasVisibleNumber */
-
-/* @extracted:data.js:getSongbookSource */
-
-/* @extracted:data.js:loadSelectedSongDatabases */
+}
 
 let songbookRenderFrame = 0;
-/* @extracted:ui.js:scheduleSongbookRender */
-
-/* @extracted:ui.js:appendSongbookLoadErrors *//* @extracted:data.js:songDataBaseUrl */
-
-/* @extracted:data.js:fetchSongBundleSnapshot */
-
-/* @extracted:data.js:fetchIndividualSongData *//* @extracted:data.js:mergePartialSongUpdate */
 
 // ---------------------------------------------------------
 // IndexedDB latest-local copy. Unlike database.json, this is rewritten after
@@ -533,40 +490,20 @@ const SONGDB_NAME = 'songbook-db';
 const SONGDB_VERSION = SOURCE_REGISTRY.indexedDbVersion;
 const SONGDB_STORES = SOURCE_REGISTRY.stores;
 
-/* @extracted:data.js:openSongDb */
-
-/* @extracted:data.js:saveSongsToIndexedDb */
-
-/* @extracted:data.js:loadSongsFromIndexedDb */
-
 // Thin, text-free progress line below the Songs search box. It only reflects
 // the primary selected database's work. Pending collection loads also
 // show it indeterminately; playlist-only source resolution stays quiet.
 let songSyncFadeTimer = null;
-/* @extracted:ui.js:setSongSyncProgress */
 
-/* @extracted:ui.js:finishSongSyncProgress */
-
-/* @extracted:ui.js:resetSongSyncProgress */
-
-/* @extracted:data.js:isAbortError *//* @extracted:data.js:syncSongDataFromIndividuals */
-
-/* @extracted:data.js:scheduleSongDataSync */
-
-/* @extracted:data.js:loadSongDataFor */
-
-// If the app started offline and later regains connectivity, give the selected
-// database one chance to catch up automatically. No other database is touched.
+// Retry unavailable songbooks when connectivity returns.
 window.addEventListener('online', () => {
   state.selectedDbSources.forEach(key => {
     const source = state.sources[key];
     if (!source) return;
-    source.syncAttempted = false;
     if (source.loadFailed) {
       source.loaded = false;
       loadSongDataFor(key).then(scheduleSongbookRender).catch(() => {});
-    } else if (source.loaded) {
-      syncSongDataFromIndividuals(key).catch(() => {});
+
     }
   });
 });
@@ -620,11 +557,14 @@ const UserSongStorage = {
     const db = await openSongDb();
     try {
       await new Promise((resolve, reject) => {
-        const tx = db.transaction(SONGDB_STORES.user, 'readwrite');
+        const tx = db.transaction([SONGDB_STORES.user, SONGDB_STORES.trash], 'readwrite');
         const store = tx.objectStore(SONGDB_STORES.user);
         try {
           store.clear();
-          songs.forEach(song => store.put(song, song.id));
+          for (const song of songs) {
+            store.put(song, song.id);
+            tx.objectStore(SONGDB_STORES.trash).delete(song.id);
+          }
         } catch (err) {
           try { tx.abort(); } catch (_) {}
           reject(err);
@@ -669,7 +609,7 @@ const UserSongStorage = {
       await new Promise((resolve, reject) => {
         const tx = db.transaction([SONGDB_STORES.user, SONGDB_STORES.trash], 'readwrite');
         try {
-          tx.objectStore(SONGDB_STORES.user).put(song, song.id);
+          tx.objectStore(SONGDB_STORES.user).add(song, song.id);
           tx.objectStore(SONGDB_STORES.trash).delete(trashId);
         } catch (err) {
           try { tx.abort(); } catch (_) {}
@@ -685,12 +625,6 @@ const UserSongStorage = {
     }
   },
 };
-
-/* @extracted:data.js:genUserSongId *//* @extracted:data.js:sanitizeUserSongRecord */
-
-/* @extracted:data.js:isPlainObject *//* @extracted:data.js:safeExternalHttpUrl */
-
-/* @extracted:data.js:normalizeImportedUserSongs *//* @extracted:data.js:loadUserSongs *//* @extracted:data.js:saveUserSong *//* @extracted:data.js:deleteUserSong */
 
 // ---------------------------------------------------------
 // User Songs trash bin (v4.2): a deleted User Song moves here — its own
@@ -754,7 +688,7 @@ const TrashStorage = {
     });
     db.close();
   },
-};/* @extracted:data.js:loadTrash *//* @extracted:data.js:restoreTrashedSong *//* @extracted:data.js:restoreTrashedSongs *//* @extracted:data.js:permanentlyDeleteTrashSongs *//* @extracted:data.js:purgeExpiredTrash */
+};
 
 // ---------------------------------------------------------
 // Trash Bin page: its own list (sorted newest-deleted-first), a per-row
@@ -765,23 +699,7 @@ const TrashStorage = {
 // ---------------------------------------------------------
 let trashSelectMode = false;
 let trashSelectedIds = new Set();
-let trashKebabOpenId = null;/* @extracted:ui.js:bindTrashPage */
-
-/* @extracted:ui.js:renderTrashList */
-
-/* @extracted:ui.js:daysRemaining */
-
-/* @extracted:ui.js:buildTrashRow */
-
-/* @extracted:ui.js:toggleTrashSelected */
-
-/* @extracted:ui.js:toggleTrashSelectAll *//* @extracted:ui.js:updateTrashSelectionUI */
-
-/* @extracted:ui.js:setTrashSelectMode *//* @extracted:ui.js:toggleTrashRowMenu */
-
-/* @extracted:ui.js:closeTrashRowMenu *//* @extracted:ui.js:confirmPermanentlyDeleteTrashSongs *//* @extracted:data.js:exportUserSongs */
-
-/* @extracted:data.js:importUserSongsFromFile *//* @extracted:ui.js:reloadSongLibrary *//* @extracted:ui.js:reloadApp */
+let trashKebabOpenId = null;
 
 // ---------------------------------------------------------
 // In-app back navigation: the hardware/gesture/browser back button should
@@ -800,7 +718,6 @@ const EXIT_CONFIRM_WINDOW_MS = 2000;
 // direction (see pendingNavDirection / SLIDE_PAGES in showPage()).
 let navSeq = 0;
 let currentNavSeq = 0;
-/* @extracted:ui.js:pushNavState */
 
 // Set by the popstate handler right before it calls showPage/openSong/
 // openPlaylist so showPage() knows whether this particular navigation is
@@ -809,14 +726,6 @@ let currentNavSeq = 0;
 // touch this, so it stays 'forward' for them, which is exactly right: those
 // are always moving deeper into the app, never back out of it.
 let pendingNavDirection = 'forward';
-
-/* @extracted:ui.js:initHistoryNav *//* @extracted:ui.js:initSplash *//* @extracted:settings.js:refreshLangPicker */
-
-/* @extracted:settings.js:loadPrefs */
-
-/* @extracted:settings.js:applyFontSizes *//* @extracted:settings.js:applyChordStyle *//* @extracted:ui.js:positionSegToggleThumb */
-
-/* @extracted:ui.js:updateAllSegToggleThumbs */
 
 // A resize (rotation, desktop window resize, font-group rows wrapping
 // differently) can change a seg-toggle-btn's own width without any
@@ -843,52 +752,9 @@ window.addEventListener('resize', () => {
 // this isn't the person tapping a pill, so it shouldn't visibly slide.
 if (document.fonts && document.fonts.ready) {
   document.fonts.ready.then(() => updateAllSegToggleThumbs({ instant: true })).catch(() => {});
-}/* @extracted:settings.js:applyHideChords */
-
-/* @extracted:settings.js:applyTextSizeVisibility *//* @extracted:settings.js:applyNoteNames *//* @extracted:settings.js:applyLyricsWeight *//* @extracted:settings.js:applyLyricsSpacing *//* @extracted:settings.js:applyLyricsWordSpacing *//* @extracted:settings.js:applySongListView *//* @extracted:settings.js:applyLandscapeMode *//* @extracted:settings.js:applyHideVerseNumbers *//* @extracted:settings.js:applyHideSectionLabels *//* @extracted:settings.js:applyTextSizeSliders *//* @extracted:settings.js:syncSizeSliders *//* @extracted:ui.js:renderSongLoadingState */
+}
 
 let dbSelectionRevision = 0;
-/* @extracted:data.js:applyDbSource */
-
-/* @extracted:data.js:applyDbSelection *//* @extracted:settings.js:isSheetMusicProductionEnabled */
-
-/* @extracted:settings.js:isSheetMusicFeatureEnabled */
-
-/* @extracted:ui.js:ensureSheetMusicCatalog */
-
-/* @extracted:ui.js:updateSongSheetMusicButton */
-
-/* @extracted:ui.js:applySheetMusicFeatureUI */
-
-/* @extracted:ui.js:bindSheetMusicPage */
-
-/* @extracted:ui.js:renderSheetMusicLibrary */
-
-/* @extracted:ui.js:openSheetMusicEntry */
-
-/* @extracted:ui.js:renderSheetMusicViewer */
-
-/* @extracted:ui.js:getActiveSheetMusicEntry */
-
-/* @extracted:ui.js:syncSheetMusicPageFromScroll */
-
-/* @extracted:ui.js:goToSheetMusicPage */
-
-/* @extracted:ui.js:updateSheetMusicPageUI *//* @extracted:settings.js:unlockDevOptions */
-
-/* @extracted:settings.js:bindDevOptionsUnlock *//* @extracted:settings.js:applyDevOptions */
-
-/* @extracted:settings.js:initDevOptions *//* @extracted:settings.js:applyLanguage *//* @extracted:settings.js:updateReloadRowSub *//* @extracted:ui.js:bindNav */
-
-/* @extracted:ui.js:showPage *//* @extracted:ui.js:prefersReducedMotion *//* @extracted:ui.js:cancelRowExit */
-
-/* @extracted:ui.js:animateRowEnter */
-
-/* @extracted:ui.js:animateRowExit *//* @extracted:ui.js:tapSongRowThenOpen *//* @extracted:ui.js:runPageSlideTransition *//* @extracted:ui.js:runTabFadeTransition *//* @extracted:ui.js:coalesceToNextFrame *//* @extracted:ui.js:bindSongsPage *//* @extracted:ui.js:bindUserSongsPage */
-
-/* @extracted:ui.js:renderUserSongList *//* @extracted:song-engine.js:splitLyricSectionLabel *//* @extracted:song-engine.js:stripSongFormattingForSearch *//* @extracted:song-engine.js:normalizeSearchText */
-
-/* @extracted:song-engine.js:compileSearchQuery */
 
 // Search performance: the expensive, immutable parts of each song are
 // prepared ONCE, but kept outside the song object in a WeakMap. Derived
@@ -899,28 +765,16 @@ let dbSelectionRevision = 0;
 // the same song object remains alive, and preset labels can display
 // differently after a language switch.
 const songSearchCache = new WeakMap();
-/* @extracted:song-engine.js:getSearchCache *//* @extracted:song-engine.js:getSearchLabelData *//* @extracted:song-engine.js:evaluateSongSearch *//* @extracted:song-engine.js:matchesQuery */
-
-/* @extracted:song-engine.js:relevanceRank */
 
 // Opportunistically prepare immutable search data only for a database that
 // is actually loaded/used. This keeps first-search latency low without
 // quietly warming every other registered database in the background.
 const searchCacheWarmSources = new Set();
-/* @extracted:song-engine.js:scheduleSearchCacheWarmup *//* @extracted:song-engine.js:titleScriptRank *//* @extracted:song-engine.js:sortSongs *//* @extracted:song-engine.js:filterAndSortSongs */
-
-/* @extracted:song-engine.js:highlight */
-
-/* @extracted:ui.js:escapeHtml *//* @extracted:ui.js:visibleSongRowKeys */
-
-/* @extracted:ui.js:renderSongList *//* @extracted:ui.js:onSongsPageEnter */
-
-/* @extracted:ui.js:scrollIndexLetter *//* @extracted:ui.js:computeScrollIndexEntries */
 
 let scrollIndexEntries = [];
-let scrollIndexIsNumeric = false;/* @extracted:ui.js:measureScrollIndexEntries *//* @extracted:ui.js:updateSongScrollIndex */
+let scrollIndexIsNumeric = false;
 
-const SCROLL_INDEX_SEARCH_LABEL = '__search__';/* @extracted:ui.js:labelForScrollTop */
+const SCROLL_INDEX_SEARCH_LABEL = '__search__';
 
 // ---- Squishy thumb physics --------------------------------------------
 // A tiny damped spring layered on top of the thumb's ordinary position —
@@ -940,38 +794,14 @@ let thumbSquishRAF = null;
 let thumbSquishLastFrame = null;
 const THUMB_SQUISH_STIFFNESS = 500; // spring constant — higher = snappier
 const THUMB_SQUISH_DAMPING = 18;    // higher = settles faster, less wobble
-const THUMB_SQUISH_MAX = 0.6;/* @extracted:ui.js:renderThumbTransform *//* @extracted:ui.js:stepThumbSquish *//* @extracted:ui.js:nudgeThumbSquish *//* @extracted:ui.js:updateScrollThumbPosition *//* @extracted:ui.js:setScrollIndexActive */
+const THUMB_SQUISH_MAX = 0.6;
 
 let scrollIndexIdleTimer = null;
-let scrollIndexDragging = false;/* @extracted:ui.js:scheduleScrollIndexFade *//* @extracted:ui.js:bindScrollIndexInteraction *//* @extracted:ui.js:getSongListSubtitle */
-
-/* @extracted:ui.js:buildSongRow */
+let scrollIndexDragging = false;
 
 const FAVORITE_BADGE_HEART = '<svg class="song-badge-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35 10.55 20.03C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35Z"/></svg>';
 
-/* @extracted:ui.js:updateSongRowContent */
-
-/* @extracted:ui.js:refreshSongbookFavoriteMarkers *//* @extracted:ui.js:animateListRefresh *//* @extracted:ui.js:bindSongView *//* @extracted:ui.js:updateSongViewMenuUI */
-
 let songViewMenuOpen = false;
-/* @extracted:ui.js:toggleSongViewMenu */
-
-/* @extracted:ui.js:openSongViewMenu */
-
-/* @extracted:ui.js:closeSongViewMenu *//* @extracted:ui.js:toggleDisplayMode */
-/* @extracted:ui.js:applyDisplayMode */
-/* @extracted:ui.js:openPresentationMode *//* @extracted:ui.js:closePresentationMode */
-/* @extracted:ui.js:openPresentationSettingsFromOverlay */
-
-/* @extracted:ui.js:updateFavoriteButtonUI *//* @extracted:ui.js:fixNativeAudioControlsPaint */
-
-/* @extracted:ui.js:openSong */
-
-/* @extracted:ui.js:updateTransposeUI */
-
-/* @extracted:song-engine.js:transposeChord */
-
-/* @extracted:song-engine.js:transposeSingle */
 
 // containerId/song/transpose default to the real song-view page (its
 // container id, state.activeSong, state.transpose) so every existing call
@@ -988,72 +818,12 @@ const LYRIC_MD_ITALIC = '\uE100';
 const LYRIC_MD_BOLD = '\uE101';
 const LYRIC_MD_BOLD_ITALIC = '\uE102';
 
-/* @extracted:song-engine.js:encodeLyricMarkdown */
-
-/* @extracted:song-engine.js:appendFormattedLyricText */
-
-/* @extracted:song-engine.js:renderLyrics *//* @extracted:ui.js:rememberSongChordViewer */
-
-/* @extracted:ui.js:openChordFinderFromSong */
-
-/* @extracted:ui.js:bindChordViewer *//* @extracted:song-engine.js:lyricsFragmentToPlainText */
-
-/* @extracted:ui.js:bindLyricsCopy *//* @extracted:ui.js:bindSongEditor *//* @extracted:ui.js:openSongEditor *//* @extracted:ui.js:renderEditorPreview */
-
-/* @extracted:ui.js:openEditorFormattingHelp */
-
-/* @extracted:ui.js:saveSongFromEditor */
-
-/* @extracted:ui.js:confirmDiscardEditorChanges *//* @extracted:ui.js:confirmDeleteUserSong *//* @extracted:data.js:createMirroredKeyValueStorage */
-
 const PlaylistStorage = createMirroredKeyValueStorage({
   dbName: 'ngworship-playlists-db',
   key: 'playlists',
   localStorageKey: 'ngw-playlists',
   logName: 'playlist',
 });
-
-/* @extracted:data.js:genPlaylistId */
-
-/* @extracted:data.js:normalizePlaylistData */
-
-/* @extracted:data.js:loadPlaylists */
-
-/* @extracted:data.js:reportSaveResult *//* @extracted:data.js:persistPlaylists *//* @extracted:data.js:exportPlaylists */
-
-/* @extracted:data.js:importPlaylistsFromFile */
-
-/* @extracted:data.js:getPlaylist */
-
-/* @extracted:data.js:playlistDisplayName */
-
-/* @extracted:data.js:findSongByRef */
-
-/* @extracted:data.js:sourceHasSongNumbers */
-
-/* @extracted:data.js:getUserSongPlaylistMemberships */
-
-/* @extracted:data.js:removeUserSongFromAllPlaylists */
-
-/* @extracted:data.js:restoreUserSongPlaylistMemberships *//* @extracted:data.js:repairTrashedUserSongPlaylistRefs */
-
-/* @extracted:data.js:playlistSongCount */
-
-/* @extracted:data.js:isSongInPlaylist */
-
-/* @extracted:data.js:addSongToPlaylist */
-
-/* @extracted:data.js:removeSongFromPlaylist */
-
-/* @extracted:data.js:toggleSongInPlaylist */
-
-/* @extracted:data.js:toggleFavorite */
-
-/* @extracted:data.js:createPlaylist */
-
-/* @extracted:data.js:renamePlaylist */
-
-/* @extracted:data.js:deletePlaylist */
 
 // ---------------------------------------------------------
 // Labels — lets a person tag ANY song (official or their own) with a
@@ -1075,10 +845,6 @@ const LabelStorage = createMirroredKeyValueStorage({
   localStorageKey: 'ngw-labels',
   logName: 'labels',
 });
-
-/* @extracted:data.js:loadPersonalLabels *//* @extracted:data.js:persistPersonalLabels */
-
-/* @extracted:data.js:songRefKey */
 
 // A small set of common worship/church categories offered in the label
 // picker alongside free-typed custom labels. The STORED value for a
@@ -1103,24 +869,11 @@ const LABEL_PRESET_TRANSLATION_KEYS = {
   choir: 'labelPresetChoir',
   opening: 'labelPresetOpening',
   closing: 'labelPresetClosing',
-};/* @extracted:data.js:labelDisplayText *//* @extracted:data.js:effectiveLabels *//* @extracted:data.js:markSongListLabelsStale *//* @extracted:data.js:addPersonalLabel */
-/* @extracted:data.js:removePersonalLabel *//* @extracted:data.js:setPersonalLabels *//* @extracted:data.js:allPersonalLabelValues *//* @extracted:data.js:matchesSongLabelFilter */
-
-/* @extracted:ui.js:updateSongToolbarButtons *//* @extracted:ui.js:openSongSearchToolsModal *//* @extracted:ui.js:labelsInUse *//* @extracted:ui.js:bindPlaylistsPage *//* @extracted:ui.js:buildPlaylistRow *//* @extracted:ui.js:updatePlaylistRowContent *//* @extracted:ui.js:renderPlaylistsList *//* @extracted:ui.js:bindPlaylistView */
+};
 
 let playlistMenuOpen = false;
-/* @extracted:ui.js:togglePlaylistMenu */
-
-/* @extracted:ui.js:openPlaylistMenu */
-
-/* @extracted:ui.js:closePlaylistMenu */
 
 let playlistEditMode = false;
-/* @extracted:ui.js:setPlaylistEditMode *//* @extracted:ui.js:showOrHidePillDone *//* @extracted:ui.js:renderPlaylistTitle */
-
-/* @extracted:ui.js:commitPlaylistTitleEdit */
-
-/* @extracted:ui.js:openPlaylist *//* @extracted:ui.js:renderPlaylistView */
 
 // ---------------------------------------------------------
 // Drag-to-reorder for the playlist-view list (edit mode only). Uses
@@ -1128,38 +881,6 @@ let playlistEditMode = false;
 // ---------------------------------------------------------
 let dragLi = null;
 let dragStartY = 0;
-
-/* @extracted:ui.js:onPlaylistDragStart *//* @extracted:ui.js:flipReorderedSiblings */
-
-/* @extracted:ui.js:onPlaylistDragMove */
-
-/* @extracted:ui.js:onPlaylistDragEnd */
-
-/* @extracted:ui.js:commitPlaylistOrderFromDom *//* @extracted:ui.js:openModal */
-
-/* @extracted:ui.js:restoreModalFocus */
-
-/* @extracted:ui.js:closeModal */
-
-/* @extracted:ui.js:bindModalShell *//* @extracted:ui.js:modalBaseViewportHeight *//* @extracted:ui.js:anchorModalOverlay *//* @extracted:ui.js:initViewportSync *//* @extracted:ui.js:focusModalInput *//* @extracted:ui.js:playlistNameForm */
-
-/* @extracted:ui.js:promptCreatePlaylist */
-
-/* @extracted:ui.js:confirmDeletePlaylist *//* @extracted:ui.js:openAddToPlaylistModal *//* @extracted:ui.js:openDbPickerModal *//* @extracted:ui.js:buildLabelEditor *//* @extracted:ui.js:renderSongViewLabels *//* @extracted:ui.js:openEditLabelsModal *//* @extracted:ui.js:songSourceFilePath */
-
-/* @extracted:ui.js:buildInfoRow */
-
-/* @extracted:ui.js:openSongInfoModal *//* @extracted:ui.js:animateWrapHeightTo */
-
-/* @extracted:ui.js:openAddSongsModal *//* @extracted:ui.js:copyDiagnostics */
-
-/* @extracted:ui.js:copyContactEmail *//* @extracted:ui.js:resetContactUI */
-
-/* @extracted:ui.js:bindAboutPage */
-
-/* @extracted:ui.js:bindChordFinderPage */
-
-/* @extracted:settings.js:bindSettings *//* @extracted:ui.js:showToast */
 
 // ---------------------------------------------------------
 // Screen Wake Lock — keeps the display on while a song is actually open
@@ -1358,47 +1079,6 @@ function registerServiceWorker() {
     return;
   }
 
-  // When an updated service worker takes over an already-open tab/PWA
-  // window, the JS that's already parsed and running in memory here is
-  // still the OLD version — only the *next* navigation gets the new files.
-  // A single manual reload isn't reliably enough to trigger that either:
-  // per the spec, a reload's navigation request can start (and still get
-  // served by the outgoing worker) before the new one has fully taken
-  // over. So instead of relying on the person to notice something's stale
-  // and refresh, reload automatically — exactly once — the moment control
-  // actually changes hands.
-  //
-  // Two things used to make this fire way more than that "exactly once":
-  //
-  // 1. `controllerchange` also fires the FIRST time a page ever gets a
-  //    service worker (no previous controller to hand off from — this
-  //    page was just loaded plain and a worker claimed it a moment
-  //    later). There's nothing stale to fix in that case; the page in
-  //    memory already matches what just got installed. hadController
-  //    below distinguishes a real handoff from that harmless first claim.
-  //
-  // 2. Retain the session flag from older manual-reset implementations,
-  //    so an update already in flight does not cause a duplicate reload.
-  const hadController = !!navigator.serviceWorker.controller;
-  let reloadedForUpdate = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (reloadedForUpdate) return;
-    reloadedForUpdate = true;
-    if (!hadController) return;
-    let skip = false;
-    try {
-      skip = sessionStorage.getItem('ngw_skip_next_auto_reload') === '1';
-      sessionStorage.removeItem('ngw_skip_next_auto_reload');
-    } catch (e) {
-      // sessionStorage unavailable — fall through and reload as normal;
-      // worst case here is the rare double-reload this was added to
-      // prevent, not a stuck/stale app.
-    }
-    if (skip) return;
-    markVersionSeen();
-    window.location.reload();
-  });
-
   // Register immediately; do not wait for window.load. Installed PWAs can be
   // launched again before every image/font has finished, and Chrome's own
   // generated offline screen is what appears when there is no controlling
@@ -1426,13 +1106,7 @@ function registerServiceWorker() {
       })
       .catch(() => { /* optional: offline, or no root worker on this site */ });
   }
-}/* @extracted:ui.js:isSabbathToday */
-
-/* @extracted:ui.js:updateSabbathMascotText */
-
-/* @extracted:ui.js:initSabbathMascot *//* @extracted:ui.js:isChristmasWeek */
-
-/* @extracted:ui.js:initChristmasSnow */
+}
 
 // ---------------------------------------------------------
 // Easter egg #2: tap "Accent color" in Settings 3 times to send the
@@ -1455,10 +1129,6 @@ const ACCENT_PALETTE = {
   peach:      { light: ['#E5A982', '#995B39', '#FBEDE3'], dark: ['#F0BE9C', '#F7D9C3', '#38271F'] },
 };
 
-/* @extracted:ui.js:hexToHsl */
-
-/* @extracted:ui.js:hslToHex */
-
 let discoModeActive = false;
 let discoInterval = null;
 let discoHue = 0;
@@ -1473,22 +1143,4 @@ let discoHue = 0;
 let discoForcedByDevToggle = false;
 
 const DISCO_TICK_MS = 300;
-const DISCO_PERIOD_SECONDS = 48;/* @extracted:ui.js:startDiscoMode */
-
-/* @extracted:ui.js:stopDiscoMode */
-
-/* @extracted:ui.js:bindAccentDiscoEasterEgg */
-
-/* @extracted:ui.js:editorSnapshot */
-
-/* @extracted:ui.js:editorHasChanges */
-
-/* @extracted:data.js:readSongsRefreshed *//* @extracted:data.js:markSongsRefreshed *//* @extracted:data.js:loadAnnouncements */
-
-/* @extracted:ui.js:renderAnnouncements */
-
-/* @extracted:ui.js:buildAnnouncementContent */
-
-/* @extracted:ui.js:openAnnouncementDialog */
-
-/* @extracted:ui.js:previewAnnouncement */
+const DISCO_PERIOD_SECONDS = 48;
