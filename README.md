@@ -5,7 +5,12 @@
 > `beta.1` / `beta.2` / `beta.00000` counter. See "Versioning scheme" below
 > for the full policy. This is not optional and not a "just this once."
 
-# Next Gen Worship — Worship Song App (v5.1.27-alpha)
+# Next Gen Worship — Worship Song App (v5.1.28-alpha)
+
+## 5.1.28-alpha
+
+- Restore white chord-chip labels.
+- Check for updates in Settings and tap the restart icon once the download is ready.
 
 ## 5.1.27-alpha
 

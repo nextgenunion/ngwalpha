@@ -578,8 +578,7 @@ function applyLanguage() {
     't-sectionApp': 'sectionApp',
     't-reloadTitle': 'reloadTitle',
     't-reloadSub': 'reloadSub',
-    't-reloadAppTitle': 'reloadAppTitle',
-    't-reloadAppSub': 'reloadAppSub',
+    't-appUpdateTitle': 'appUpdateTitle',
     't-sectionAbout': 'sectionAbout',
     't-sectionAbout2': 'sectionAbout',
     't-sectionTools': 'sectionTools',
@@ -681,8 +680,7 @@ function applyLanguage() {
 
   const reloadBtn = document.getElementById('reload-songs-btn');
   if (!reloadBtn.disabled) reloadBtn.textContent = t('reloadBtn');
-  const reloadAppBtn = document.getElementById('reload-app-btn');
-  if (!reloadAppBtn.disabled) reloadAppBtn.textContent = t('reloadAppBtn');
+  renderAppUpdateControls();
   document.getElementById('dev-diag-btn').textContent = t('devDiagBtn');
   document.getElementById('export-playlists-btn').textContent = t('exportBtn');
   document.getElementById('import-playlists-btn').textContent = t('importBtn');
@@ -748,7 +746,8 @@ function bindSettings() {
 
   document.getElementById('reload-songs-btn').addEventListener('click', reloadSongLibrary);
   document.getElementById('dev-diag-btn').addEventListener('click', copyDiagnostics);
-  document.getElementById('reload-app-btn').addEventListener('click', reloadApp);
+  document.getElementById('check-app-update').addEventListener('click', checkForAppUpdate);
+  document.getElementById('restart-app-update').addEventListener('click', restartAppToUpdate);
   document.getElementById('export-playlists-btn').addEventListener('click', exportPlaylists);
   document.getElementById('import-playlists-btn').addEventListener('click', () => {
     document.getElementById('import-playlists-file').click();

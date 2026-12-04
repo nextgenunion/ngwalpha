@@ -450,26 +450,6 @@ async function reloadSongLibrary() {
   }
 }
 
-// Check for an update while retaining the complete installed app. A failed
-// download must never delete the worker/cache that can still launch offline.
-async function reloadApp() {
-  const btn = document.getElementById('reload-app-btn');
-  btn.disabled = true;
-  btn.textContent = t('reloadAppBtnBusy');
-  try {
-    if (!navigator.onLine) showToast(t('toastReloadAppOffline'));
-    else if ('serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.getRegistration();
-      if (reg) await reg.update();
-    }
-  } catch (err) {
-    console.warn('Songbook: update unavailable; keeping installed app —', err);
-  } finally {
-    try { localStorage.setItem('ngw_seen_version', APP_VERSION); } catch (_) {}
-    window.location.reload();
-  }
-}
-
 function pushNavState(data) {
   navSeq += 1;
   currentNavSeq = navSeq;

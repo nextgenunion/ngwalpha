@@ -54,7 +54,7 @@ assert.ok(!/\.catch\(\(\)\s*=>\s*\{?\s*\}?\)/.test(sw), 'install failures must n
 assert.ok(!/<(?:script|link|img)\b[^>]*(?:src|href)=["'](?:https?:|\/|\.\/)/i.test(offline), 'offline.html must be self-contained');
 // Self-repair and never-reject hardening (v5.0.46)
 {
-  const installBlock = sw.slice(sw.indexOf("addEventListener('install'"), sw.indexOf("addEventListener('activate'"));
+  const installBlock = sw.slice(sw.indexOf("addEventListener('install'"), sw.indexOf("addEventListener('message'"));
   assert.ok(/event\.waitUntil\(precacheAll\(\)\)/.test(installBlock) && !/\bcatch\s*[({]|\.catch\(/.test(installBlock), 'install must await the full precache with no catch');
   assert.ok(/function repairCache\(\)/.test(sw) && /event\.waitUntil\(repair\)/.test(sw), 'a missing cache must be rebuilt');
   assert.ok(/async function installedNavigation\(event\)/.test(sw) && /LAST_RESORT_HTML/.test(sw), 'navigation must always answer, never reject');

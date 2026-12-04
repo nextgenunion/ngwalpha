@@ -36,6 +36,7 @@ const REQUIRED_OFFLINE = [
   './js/platform.js',
   './js/song-engine.js',
   './js/data.js',
+  './js/app-updates.js',
   './js/settings.js',
   './js/song-editor.js',
   './js/playlists-ui.js',
@@ -150,6 +151,25 @@ self.addEventListener('install', event => {
   // A failed precache rejects installation and leaves the active release in
   // place. A successful update waits for the old app's tabs/windows to close.
   event.waitUntil(precacheAll());
+});
+
+self.addEventListener('message', event => {
+  const reply = event.ports[0];
+  const requester = event.source;
+  if (event.data?.type !== 'NGW_RESTART_TO_UPDATE' || !reply || requester?.type !== 'window'
+      || !requester.url.startsWith(scopeUrl.href)) return;
+  event.waitUntil((async () => {
+    try {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      if (windows.some(client => client.id !== requester.id && client.url.startsWith(scopeUrl.href))) {
+        reply.postMessage('other-windows');
+        return;
+      }
+      await self.skipWaiting();
+    } catch (_) {
+      reply.postMessage('failed');
+    }
+  })());
 });
 
 self.addEventListener('activate', event => {

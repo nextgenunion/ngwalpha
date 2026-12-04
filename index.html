@@ -525,11 +525,14 @@
     <div class="settings-row">
       <svg class="settings-row-icon" data-icon="restart-alt" viewBox="0 0 24 24" aria-hidden="true"></svg>
       <div class="settings-row-text">
-        <span class="settings-row-title" id="t-reloadAppTitle">Reload app</span>
-        <span class="settings-row-sub" id="t-reloadAppSub">Fully reload the app if something looks out of date</span>
+        <span class="settings-row-title" id="t-appUpdateTitle">App updates</span>
+        <span class="settings-row-sub" id="app-update-status" role="status"></span>
       </div>
       <div class="settings-row-actions">
-        <button id="reload-app-btn" class="btn-secondary" type="button"></button>
+        <button id="check-app-update" class="btn-secondary" type="button"></button>
+        <button id="restart-app-update" class="btn-secondary" type="button" aria-label="Restart to update" hidden>
+          <svg data-icon="restart-alt" viewBox="0 0 24 24" aria-hidden="true"></svg>
+        </button>
       </div>
     </div>
   </section>
@@ -1129,6 +1132,7 @@
 <script src="js/sheet-music.js" defer></script>
 <script src="js/song-engine.js" defer></script>
 <script src="js/data.js" defer></script>
+<script src="js/app-updates.js" defer></script>
 <script src="js/settings.js" defer></script>
 <script src="js/song-editor.js" defer></script>
 <script src="js/playlists-ui.js" defer></script>

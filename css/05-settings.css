@@ -75,6 +75,8 @@
 html[data-hide-setting-desc] .settings-row-sub:not(.settings-row-current-value) { display: none !important; }
 .settings-row-actions { display: flex; gap: 8px; flex-shrink: 0; }
 .settings-row-actions .btn-secondary { white-space: nowrap; }
+#restart-app-update { min-width: 44px; min-height: 44px; padding: 0; }
+#restart-app-update svg { display: block; width: 22px; height: 22px; margin: auto; }
 
 /* .settings-row-nav: the tappable "About" row that opens its own page.
    Same layout as .settings-row (it IS one, plus this) but rendered as a
