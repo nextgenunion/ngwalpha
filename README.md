@@ -5,7 +5,12 @@
 > `beta.1` / `beta.2` / `beta.00000` counter. See "Versioning scheme" below
 > for the full policy. This is not optional and not a "just this once."
 
-# Next Gen Worship — Worship Song App (v5.1.28-alpha)
+# Next Gen Worship — Worship Song App (v5.1.29-alpha)
+
+## 5.1.29-alpha
+
+- Keep hidden song controls out of keyboard navigation in Reading Mode and return focus to the song menu when switching modes.
+- Keep the app update result visible when Settings descriptions are hidden.
 
 ## 5.1.28-alpha
 

@@ -133,7 +133,8 @@
   transition: width var(--dur-base) ease, height var(--dur-base) ease;
 }
 #page-song-view.display-mode #sv-menu-btn:hover,
-#page-song-view.display-mode #sv-menu-btn:active {
+#page-song-view.display-mode #sv-menu-btn:active,
+#page-song-view.display-mode #sv-menu-btn:focus-visible {
   opacity: 0.85;
 }
 .sv-header-actions { display: flex; align-items: center; gap: 8px; }

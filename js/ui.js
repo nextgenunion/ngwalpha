@@ -2331,6 +2331,7 @@ function openSongViewMenu() {
     e.stopPropagation();
     closeSongViewMenu();
     toggleDisplayMode();
+    btn.focus({ preventScroll: true });
   });
   wrap.querySelector('#sv-kebab-presentation').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -2370,7 +2371,11 @@ function toggleDisplayMode() {
 }
 
 function applyDisplayMode() {
-  document.getElementById('page-song-view').classList.toggle('display-mode', state.displayMode);
+  const page = document.getElementById('page-song-view');
+  page.classList.toggle('display-mode', state.displayMode);
+  // Keep the collapse animation while excluding these controls from keyboard focus.
+  page.querySelectorAll('#back-btn, #sv-favorite-btn, .transpose-bar, .font-controls, #sv-links, #sv-audio')
+    .forEach(control => { control.inert = state.displayMode; });
 }
 
 let presentationSettingsResume = null;
