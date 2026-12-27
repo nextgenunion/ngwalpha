@@ -231,6 +231,8 @@ function closePlaylistMenu() {
   // finish) so a fast re-open — which looks up this same id — never
   // collides with the copy that's still fading out underneath it.
   wrap.removeAttribute('id');
+  wrap.inert = true;
+  wrap.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
   wrap.classList.add('kebab-dropdown-exit');
   wrap.addEventListener('animationend', () => wrap.remove(), { once: true });
 }

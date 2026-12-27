@@ -2355,6 +2355,8 @@ function closeSongViewMenu() {
   if (prefersReducedMotion()) { wrap.remove(); return; }
   // See closePlaylistMenu()'s comment on why the id is freed up-front.
   wrap.removeAttribute('id');
+  wrap.inert = true;
+  wrap.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
   wrap.classList.add('kebab-dropdown-exit');
   wrap.addEventListener('animationend', () => wrap.remove(), { once: true });
 }
