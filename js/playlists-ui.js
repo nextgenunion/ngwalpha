@@ -398,14 +398,20 @@ function openPlaylist(id, opts = {}) {
   // those sources only when this playlist actually needs them. This keeps
   // startup lean without making cross-database Favorites/playlists lose
   // rows after a reload.
-  const missingSourceKeys = Array.from(new Set(pl.songs
-    .map(ref => ref.sourceKey)
-    .filter(key => DB_SOURCES[key] && state.sources[key] && !state.sources[key].loaded)));
-  if (missingSourceKeys.length) {
-    Promise.all(missingSourceKeys.map(loadSongDataFor)).then(() => {
-      if (state.activePlaylistId === id && state.currentPage === 'playlist-view') renderPlaylistView();
-    });
-  }
+  hydratePlaylistSources(pl).then(() => {
+    if (state.activePlaylistId === id && state.currentPage === 'playlist-view') renderPlaylistView();
+  });
+}
+
+async function hydratePlaylistSources(pl) {
+  const missingSourceKeys = Array.from(new Set(pl.songs.map(ref => ref.sourceKey)
+    .filter(key => DB_SOURCES[key] && state.sources[key]
+      && (!state.sources[key].loaded || state.sources[key].loadFailed))));
+  await Promise.allSettled(missingSourceKeys.map(key => loadSongDataFor(key)));
+}
+
+function resolvePlaylistSongs(pl) {
+  return pl.songs.map(ref => ({ ref, song: findSongByRef(ref.sourceKey, ref.songId) }));
 }
 
 // animate: true fades newly-added songs in (see the song-row-enter/exit
@@ -436,18 +442,16 @@ function renderPlaylistView(opts = {}) {
     : null;
 
   listEl.innerHTML = '';
-  const resolved = pl.songs
-    .map(ref => ({ ref, song: findSongByRef(ref.sourceKey, ref.songId) }))
-    .filter(x => x.song);
-  // If references exist but their lazy source is still loading, don't flash
-  // a false "playlist is empty" message for a moment.
-  emptyEl.hidden = pl.songs.length !== 0 || resolved.length !== 0;
+  const resolved = resolvePlaylistSongs(pl);
+  // Every stored reference retains its original queue position, even if a
+  // song is being loaded or a personal song needs restoring from backup.
+  emptyEl.hidden = pl.songs.length !== 0;
 
   resolved.forEach(({ ref, song }, index) => {
     const li = document.createElement('li');
     li.className = 'song-row-with-remove';
     li.dataset.sourceKey = ref.sourceKey;
-    li.dataset.songId = song.id;
+    li.dataset.songId = ref.songId;
 
     const queueIndex = document.createElement('span');
     queueIndex.className = 'queue-index';
@@ -458,24 +462,38 @@ function renderPlaylistView(opts = {}) {
     const handle = document.createElement('button');
     handle.type = 'button';
     handle.className = 'drag-handle';
-    handle.setAttribute('aria-label', t('reorderHandle'));
+    handle.setAttribute('aria-label', t('reorderHandle') + ' — ' + t('playlistReorderKeyboard'));
     handle.innerHTML = '<svg data-icon="menu-kebab" viewBox="0 0 24 24" style="transform:rotate(90deg)"></svg>';
     handle.addEventListener('pointerdown', (e) => onPlaylistDragStart(e, li));
+    handle.addEventListener('keydown', e => {
+      if (!playlistEditMode || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      e.preventDefault();
+      const index = Array.from(listEl.children).indexOf(li);
+      const next = index + (e.key === 'ArrowUp' ? -1 : 1);
+      if (next < 0 || next >= listEl.children.length) return;
+      listEl.insertBefore(li, e.key === 'ArrowUp' ? listEl.children[next] : listEl.children[next + 1] || null);
+      commitPlaylistOrderFromDom();
+      Array.from(listEl.children).forEach((item, i) => { item.querySelector('.queue-index').textContent = String(i + 1); });
+      handle.focus();
+      showToast(t('playlistMoved', next + 1));
+    });
 
     const row = document.createElement('button');
     row.className = 'song-row';
     // Some sources' songs have no number (see DB_SOURCES' hasNumbers) —
     // drop the badge entirely for those rather than show "undefined".
-    const hasNumbers = sourceHasSongNumbers(ref.sourceKey);
-    const subtitle = getSongListSubtitle(song);
+    const hasNumbers = song && sourceHasSongNumbers(ref.sourceKey);
+    const subtitle = song ? getSongListSubtitle(song) : (state.sources[ref.sourceKey]?.loaded === false
+      ? t('playlistSongLoading') : t('playlistSongUnavailableHelp'));
+    row.disabled = !song;
     row.innerHTML = `
       ${hasNumbers ? `<span class="song-badge">${escapeHtml(String(song.number))}</span>` : ''}
       <span class="song-row-text">
-        <span class="song-row-title">${escapeHtml(song.title)}</span>
+        <span class="song-row-title">${escapeHtml(song ? song.title : t('playlistSongUnavailable'))}</span>
         ${subtitle ? `<span class="song-row-sub">${escapeHtml(subtitle)}</span>` : ''}
       </span>
     `;
-    row.addEventListener('click', () => { if (!playlistEditMode) openSong(song, { sourceKey: ref.sourceKey, playlistId: pl.id }); });
+    row.addEventListener('click', () => { if (song && !playlistEditMode) openSong(song, { sourceKey: ref.sourceKey, playlistId: pl.id }); });
 
     const removeBtn = document.createElement('button');
     removeBtn.type = 'button';
@@ -512,7 +530,7 @@ function renderPlaylistView(opts = {}) {
     li.appendChild(row);
     li.appendChild(removeBtn);
 
-    if (animate && !prefersReducedMotion() && !prevKeys.has(`${ref.sourceKey}:${song.id}`)) {
+    if (animate && !prefersReducedMotion() && !prevKeys.has(`${ref.sourceKey}:${ref.songId}`)) {
       animateRowEnter(li);
     }
 

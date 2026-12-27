@@ -97,7 +97,9 @@ ctx.UserSongStorage={replaceAll:async songs=>{active=structuredClone(songs);},re
   s.trashSongs=[];s.sources.user.songs=[a,b];s.playlists=faves([byRef('a'),byRef('b')]);
   s.playlists=faves([byRef('a'),byRef('missing'),byRef('b')]);
   ctx.renderPlaylistView();
-  assert.equal(doc.getElementById('playlist-song-list').children.length,2);
+  assert.equal(doc.getElementById('playlist-song-list').children.length,3);
+  assert.equal(doc.getElementById('playlist-song-list').children[1].dataset.songId,'missing');
+  assert.equal(doc.getElementById('playlist-song-list').children[1].children.find(e=>e.className==='song-row').disabled,true);
   doc.getElementById('playlist-song-list').children.reverse();
   ctx.commitPlaylistOrderFromDom();
   assert.deepEqual(JSON.parse(savedPlaylists).byId.favorites.songs.map(x=>x.songId), ['b','missing','a']);

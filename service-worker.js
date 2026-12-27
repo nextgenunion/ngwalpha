@@ -156,8 +156,12 @@ self.addEventListener('install', event => {
 self.addEventListener('message', event => {
   const reply = event.ports[0];
   const requester = event.source;
-  if (event.data?.type !== 'NGW_RESTART_TO_UPDATE' || !reply || requester?.type !== 'window'
-      || !requester.url.startsWith(scopeUrl.href)) return;
+  if (!reply || requester?.type !== 'window' || !requester.url.startsWith(scopeUrl.href)) return;
+  if (event.data?.type === 'NGW_GET_APP_VERSION') {
+    reply.postMessage({ type: 'NGW_APP_VERSION', version: self.SONGBOOK_APP_VERSION });
+    return;
+  }
+  if (event.data?.type !== 'NGW_RESTART_TO_UPDATE') return;
   event.waitUntil((async () => {
     try {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -201,23 +205,35 @@ function repairCache() {
   return repairing;
 }
 
+// A Pages host can redirect index.html to its canonical directory. Returning
+// the raw redirected response for a navigation may fail in Chrome.
+function safeNavigationHtml(response) {
+  if (!response || !response.ok) return null;
+  if (!response.redirected) return response;
+  if (!response.url || new URL(response.url).origin !== self.location.origin) return null;
+  const headers = new Headers(response.headers);
+  headers.delete('Content-Encoding');
+  headers.delete('Content-Length');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 // Must never reject: a rejected navigation shows Chrome's own error page.
 async function installedNavigation(event) {
   try {
     const cache = await caches.open(CACHE_VERSION);
-    const hit = await cache.match('./index.html') || await cache.match('./');
+    const hit = safeNavigationHtml(await cache.match('./')) || safeNavigationHtml(await cache.match('./index.html'));
     if (hit) return hit;
     // The saved copy is missing. With a connection, serve the live app and
     // rebuild the cache in the background.
     try {
-      const live = await fetch(freshRequest('./index.html'));
-      if (live.ok) {
+      const live = safeNavigationHtml(await fetch(freshRequest('./')));
+      if (live) {
         const repair = repairCache();
         try { event.waitUntil(repair); } catch (_) { /* repair still runs */ }
         return live;
       }
     } catch (_) { /* offline: fall through */ }
-    const offline = await cache.match('./offline.html');
+    const offline = safeNavigationHtml(await cache.match('./offline.html'));
     if (offline) return offline;
   } catch (_) { /* Cache Storage unusable: fall through to the last resort. */ }
   return new Response(LAST_RESORT_HTML, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
@@ -269,6 +285,11 @@ self.addEventListener('fetch', event => {
     event.respondWith(fetch(event.request).catch(() => new Response('[]', { headers: { 'Content-Type': 'application/json' } })));
     return;
   }
+  if (url.origin !== scopeUrl.origin) return;
   const navigation = event.request.mode === 'navigate' || event.request.destination === 'document';
+  if (navigation && ![scopeUrl.pathname, scopeUrl.pathname + 'index.html', scopeUrl.pathname + 'index'].includes(url.pathname)) {
+    event.respondWith(fetch(event.request).catch(() => installedNavigation(event)));
+    return;
+  }
   event.respondWith(navigation ? installedNavigation(event) : installedAssetOrNetwork(event.request));
 });

@@ -537,7 +537,7 @@ function initHistoryNav() {
         const resume = presentationSettingsResume;
         presentationSettingsResume = null;
         showPage('song-view', { pushHistory: false });
-        openPresentationMode({ resume });
+        openPresentationMode({ resume, pushHistory: false });
         return;
       }
       if (st.page === 'song-view' && st.songId) {
@@ -546,6 +546,7 @@ function initHistoryNav() {
         const song = source && source.songs.find(s => s.id === st.songId);
         if (song) {
           openSong(song, { pushHistory: false, sourceKey, transpose: st.transpose, scrollTop: st.scrollTop });
+          if (st.presentation) { void openPresentationMode({ pushHistory: false }); return; }
           if (st.chordViewer && window.SongChordViewer) window.SongChordViewer.open(st.chordViewer);
           return;
         }
@@ -2383,7 +2384,7 @@ let presentationSettingsResume = null;
 // Presentation mode: full-screen lyric slides (js/presentation.js). It gets
 // its own history entry so the hardware/browser Back button closes it and
 // returns to the song instead of leaving the song view underneath.
-async function openPresentationMode({ resume = null } = {}) {
+async function openPresentationMode({ resume = null, pushHistory = true } = {}) {
   const original = state.activeSong;
   if (!window.SongPresentation) {
     try { await loadOptionalScript('js/presentation.js'); }
@@ -2392,12 +2393,30 @@ async function openPresentationMode({ resume = null } = {}) {
   }
   const song = resume?.song || state.activeSong;
   if (!song || !window.SongPresentation || window.SongPresentation.isOpen()) return;
-  const playlist = !resume && history.state?.playlistId && getPlaylist(history.state.playlistId);
-  const queue = resume?.queue || (playlist ? playlist.songs.map(ref => findSongByRef(ref.sourceKey, ref.songId)).filter(Boolean) : []);
+  const playlistId = history.state?.playlistId;
+  const playlist = !resume && playlistId && getPlaylist(playlistId);
+  const entryIndex = history.state?.index;
+  if (playlist) {
+    await hydratePlaylistSources(playlist);
+    if (state.currentPage !== 'song-view' || state.activeSong !== original
+        || history.state?.index !== entryIndex || window.SongPresentation.isOpen()) return;
+  }
+  const resolved = playlist ? resolvePlaylistSongs(playlist) : [];
+  const queue = resume?.queue || resolved.map(item => item.song).filter(Boolean);
+  const missing = resolved.filter(item => !item.song).length;
+  if (missing) {
+    // The complete list remains saved. Ask explicitly before presenting a
+    // partial queue; cancelling keeps the reader open.
+    const proceed = window.confirm(t('playlistIncompletePresentation', missing, resolved.length));
+    if (!proceed) {
+      if (!pushHistory && history.state?.presentation) history.back();
+      return;
+    }
+  }
   closeModal({ immediate: true });
   // On return from Settings we are already on the presentation history entry.
   // Never push a second one or change the Back button's destination.
-  if (!resume) pushNavState({ page: 'song-view', songId: song.id, sourceKey: state.activeSourceKey, presentation: true });
+  if (!resume && pushHistory) pushNavState({ page: 'song-view', songId: song.id, sourceKey: state.activeSourceKey, playlistId, presentation: true });
   window.SongPresentation.open({
     queue,
     song,

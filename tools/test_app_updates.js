@@ -21,6 +21,7 @@ const navigator = { onLine: true, serviceWorker };
 
 const workerHandlers = {};
 const self = {
+  SONGBOOK_APP_VERSION: 'v5.1.31-alpha',
   location: new URL('service-worker.js', scope),
   addEventListener: (name, handler) => { workerHandlers[name] = handler; },
   clients: { matchAll: async () => windows },
@@ -29,6 +30,7 @@ const self = {
 vm.runInNewContext(read('service-worker.js'), { self, URL, importScripts() {} });
 
 const context = vm.createContext({
+  SONGBOOK_APP_VERSION: 'v5.1.31-alpha',
   t: key => key, navigator, document, setTimeout, clearTimeout, MessageChannel, URL,
   window: { isSecureContext: true, location: { href: scope, reload: () => { reloads++; } } },
   console: { warn() {} },
@@ -44,6 +46,15 @@ readyWorker.postMessage = (data, ports) => {
   });
 };
 
+const activeWorker = {
+  state: 'activated',
+  postMessage(data, ports) {
+    workerHandlers.message({ data, ports, source: client });
+  },
+};
+registrations.active = activeWorker;
+serviceWorker.controller = activeWorker;
+
 const status = () => buttons['app-update-status'].textContent;
 const restart = () => buttons['restart-app-update'];
 const nextTick = () => new Promise(resolve => setImmediate(resolve));
@@ -54,6 +65,32 @@ const nextTick = () => new Promise(resolve => setImmediate(resolve));
   assert.equal(status(), 'appUpdateCurrent');
   assert.equal(restart().hidden, true);
   assert.equal(reloads, 0);
+
+  // Simulate a page left open after another worker already took over.
+  self.SONGBOOK_APP_VERSION = 'v5.1.32-alpha';
+  await context.checkForAppUpdate();
+  assert.equal(status(), 'appUpdateReady');
+  assert.equal(restart().hidden, false);
+  assert.equal(reloads, 0);
+  await context.restartAppToUpdate();
+  assert.equal(reloads, 1, 'Already active worker should reload directly');
+  assert.equal(activationRequests, 0, 'No skipWaiting for an active controller');
+  reloads = 0;
+  self.SONGBOOK_APP_VERSION = 'v5.1.31-alpha';
+  registrations.active = null;
+  await context.checkForAppUpdate();
+  assert.equal(status(), 'appUpdateFailed', 'Unknown version must never claim current');
+  registrations.active = {
+    postMessage(data, ports) {
+      ports[0].postMessage({ type: 'NGW_APP_VERSION', version: null });
+      ports[0].close();
+    },
+  };
+  await context.checkForAppUpdate();
+  assert.equal(status(), 'appUpdateFailed', 'Malformed version must never claim current');
+  registrations.active = activeWorker;
+  await context.checkForAppUpdate();
+  assert.equal(status(), 'appUpdateCurrent');
 
   navigator.onLine = false;
   await context.checkForAppUpdate();

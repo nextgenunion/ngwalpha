@@ -338,6 +338,12 @@ window.SONGBOOK_LANG.mn = {
   toastUserSongsImportFailed: "Файлыг оруулж чадсангүй",
   editBtn: "Засах",
   doneBtn: "Дуусгах",
+  playlistReorderKeyboard: "Дээш, доош сум ашиглана уу",
+  playlistMoved: (n) => "Шинэ байрлал" + " " + n,
+  playlistSongUnavailable: "Дуу олдсонгүй",
+  playlistSongLoading: "Дууны сан ачаалж байна…",
+  playlistSongUnavailableHelp: "Дууг нөөцөөс сэргээх эсвэл интернэтэд холбогдоно уу.",
+  playlistIncompletePresentation: (missing, total) => `${total} дуунаас ${missing} дуу олдсонгүй. Зөвхөн байгаа дуунуудыг үзүүлэх үү?`,
   reorderHandle: "Эрэмбэлэх",
   songOptionsAria: "Дууны сонголтууд",
 

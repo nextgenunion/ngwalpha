@@ -372,7 +372,7 @@
     media.onerror = () => {
       media.remove();
       const status = document.getElementById('pres-media-status');
-      if (status && translate) status.textContent = translate('presMediaError');
+      if (status && translate) { status.textContent = translate('presMediaError'); status.hidden = false; }
     };
     media.src = mediaURL;
     layer.appendChild(media);
@@ -1047,7 +1047,7 @@
     const mediaRow = el('div', 'settings-row pres-row-wide');
     const mediaText = el('div', 'settings-row-text');
     mediaText.append(el('span', 'settings-row-title', translate('presMedia')), el('p', 'settings-row-sub', translate('presLocalHelp')));
-    const status = el('p', 'settings-row-sub'); status.id = 'pres-media-status'; status.setAttribute('role', 'status');
+    const status = el('p', 'settings-row-sub settings-row-current-value'); status.id = 'pres-media-status'; status.setAttribute('role', 'status');
     mediaText.appendChild(status);
     const actions = el('div', 'settings-row-actions');
     actions.append(choose, remove);
@@ -1085,7 +1085,7 @@
       const file = picker.files[0];
       if (!file) return;
       const kind = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : null;
-      if (!kind) { status.textContent = translate('presMediaError'); picker.value = ''; return; }
+      if (!kind) { status.textContent = translate('presMediaError'); status.hidden = false; picker.value = ''; return; }
       releaseMedia();
       mediaURL = URL.createObjectURL(file);
       background = { kind: 'media', media: kind, name: file.name };

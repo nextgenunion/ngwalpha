@@ -112,13 +112,13 @@ function openSongDb() {
   });
 }
 
-async function loadSongsFromIndexedDb(sourceKey) {
+async function loadSongsFromIndexedDb(sourceKey, key = 'all-songs') {
   const storeName = SONGDB_STORES[sourceKey];
   if (!storeName) return null;
   const db = await openSongDb();
   const songs = await new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, 'readonly');
-    const req = tx.objectStore(storeName).get('all-songs');
+    const req = tx.objectStore(storeName).get(key);
     req.onsuccess = () => resolve(req.result || null);
     req.onerror = () => reject(req.error);
   });
@@ -126,14 +126,30 @@ async function loadSongsFromIndexedDb(sourceKey) {
   return songs;
 }
 
+async function saveRefreshedSongBundle(sourceKey, songs) {
+  const db = await openSongDb();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(SONGDB_STORES[sourceKey], 'readwrite');
+      tx.oncomplete = resolve;
+      tx.onabort = tx.onerror = () => reject(tx.error || new Error('Song bundle save failed'));
+      tx.objectStore(SONGDB_STORES[sourceKey]).put({ version: SONGBOOK_VERSION_NUMBER, songs }, 'manual-refresh');
+    });
+  } finally { db.close(); }
+}
+
 async function loadSongDataFor(sourceKey, { forceRefresh = false } = {}) {
   const source = state.sources[sourceKey];
   if (!source || !DB_SOURCES[sourceKey]) throw new Error('Unknown songbook');
   if (source.loadPromise) return source.loadPromise;
-  if (source.loaded && !forceRefresh) return source.songs;
+  if (source.loaded && !source.loadFailed && !forceRefresh) return source.songs;
   source.loadPromise = (async () => {
     try {
-      const songs = await fetchSongBundleSnapshot(sourceKey, { forceRefresh });
+      const refreshed = !forceRefresh
+        ? await loadSongsFromIndexedDb(sourceKey, 'manual-refresh').catch(() => null) : null;
+      const songs = refreshed?.version === SONGBOOK_VERSION_NUMBER && Array.isArray(refreshed.songs)
+        ? refreshed.songs : await fetchSongBundleSnapshot(sourceKey, { forceRefresh });
+      if (forceRefresh) await saveRefreshedSongBundle(sourceKey, songs);
       source.songs = songs;
       source.loaded = true;
       source.loadFailed = false;
@@ -417,7 +433,10 @@ async function exportUserSongs() {
   });
   // Versioned wrapper keeps the separate, editable personal-label layer in
   // the same backup without changing the meaning of each song's own labels.
-  const backup = { format: 'ngworship-user-songs', version: 2, songs: exportSongs, personalLabels };
+  const catalogLabels = Object.fromEntries(Object.entries(state.personalLabels.bySongRef)
+    .filter(([key, labels]) => Object.keys(DB_SOURCES).some(source => key.startsWith(source + ':'))
+      && Array.isArray(labels) && labels.length));
+  const backup = { format: 'ngworship-user-songs', version: 2, songs: exportSongs, personalLabels, catalogLabels };
   // NGPlatform.saveFile: download link on web/PWA, share sheet in a wrapper.
   const result = await NGPlatform.saveFile({ filename: 'ngworship-user-songs.json', mime: 'application/json', text: JSON.stringify(backup, null, 2) });
   if (result !== 'cancelled') showToast(t('toastUserSongsExported'));
@@ -425,6 +444,7 @@ async function exportUserSongs() {
 
 async function importUserSongsFromFile(file) {
   try {
+    if (file.size > 32 * 1024 * 1024) throw new Error('Backup exceeds 32 MiB');
     const text = await file.text();
     const backup = JSON.parse(text);
     const wrapped = isPlainObject(backup) && backup.format === 'ngworship-user-songs' && backup.version === 2;
@@ -433,6 +453,16 @@ async function importUserSongsFromFile(file) {
     const importedLabels = {};
     if (wrapped) {
       if (!isPlainObject(backup.personalLabels)) throw new Error('invalid personal labels in backup');
+      if (backup.catalogLabels !== undefined) {
+        if (!isPlainObject(backup.catalogLabels)) throw new Error('invalid catalog labels in backup');
+        Object.entries(backup.catalogLabels).forEach(([key, labels]) => {
+          if (!Object.keys(DB_SOURCES).some(source => key.startsWith(source + ':'))
+              || !Array.isArray(labels) || labels.some(label => typeof label !== 'string')) {
+            throw new Error('invalid catalog label');
+          }
+          importedLabels[key] = [...labels];
+        });
+      }
       cleanData.forEach(song => {
         const labels = backup.personalLabels[song.id];
         if (labels == null) return;
@@ -683,6 +713,7 @@ async function exportPlaylists() {
 
 async function importPlaylistsFromFile(file) {
   try {
+    if (file.size > 32 * 1024 * 1024) throw new Error('Backup exceeds 32 MiB');
     const text = await file.text();
     const cleanData = normalizePlaylistData(JSON.parse(text));
     if (!window.confirm(t('replacePlaylistsConfirm', state.playlists.order.length, cleanData.order.length))) return;

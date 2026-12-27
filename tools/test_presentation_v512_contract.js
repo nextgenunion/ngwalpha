@@ -25,8 +25,8 @@ assert.match(pres, /titlePrefs\.presTitleSlide !== false/);
 assert.match(pres, /function snapshot\(\)/);
 assert.match(pres, /index, queuePosition, anchor: anchorOf\(slides\[index\]\)/);
 assert.match(ui, /presentationSettingsResume = window\.SongPresentation\.snapshot\(\)/);
-assert.match(ui, /openPresentationMode\(\{ resume \}\)/);
-assert.match(ui, /if \(!resume\) pushNavState\(/);
+assert.match(ui, /openPresentationMode\(\{ resume, pushHistory: false \}\)/);
+assert.match(ui, /if \(!resume && pushHistory\) pushNavState\(/);
 assert.match(css, /text-shadow:\s*calc\(\.025em \* var\(--pres-fx-size\)\)/s);
 assert.match(pres, /const TRANSITIONS = \['cut', 'fade', 'dip', 'blur'\]/);
 for (const file of ['eng.js','mn.js','mn2.js','kr.js']) {

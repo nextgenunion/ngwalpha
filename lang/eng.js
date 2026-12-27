@@ -342,6 +342,12 @@ window.SONGBOOK_LANG.en = {
   toastUserSongsImportFailed: "Couldn't import that file",
   editBtn: "Edit",
   doneBtn: "Done",
+  playlistReorderKeyboard: "Use the Up and Down arrow keys",
+  playlistMoved: (n) => "Moved to position" + " " + n,
+  playlistSongUnavailable: "Song unavailable",
+  playlistSongLoading: "Loading songbook…",
+  playlistSongUnavailableHelp: "Restore the song or reconnect to load its songbook.",
+  playlistIncompletePresentation: (missing, total) => `Some songs are unavailable (${missing} of ${total}). Present only the available songs?`,
   reorderHandle: "Drag to reorder",
   songOptionsAria: "Song options",
 

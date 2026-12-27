@@ -70,8 +70,8 @@ let browser;
   assert.deepEqual(restored.playlists, playlists);
   assert.deepEqual(restored.labels.bySongRef['user:u_backup_proof'], ['custom-label']);
   console.log('PASS both exports restore custom lyrics/chords, IDs, Favorites, playlist order/references and custom-song personal labels after reload');
-  assert.equal(restored.labels.bySongRef['official:s001'], undefined);
-  console.log('CONFIRMED personal labels on built-in songs are not covered by these two exports');
+  assert.deepEqual(restored.labels.bySongRef['official:s001'], ['official-label']);
+  console.log('PASS personal labels on built-in songs restored from a compatible backup');
   const before = await target.page.evaluate(() => JSON.stringify(state.sources.user.songs));
   await target.page.evaluate(async songs => {
     const invalid = { ...songs, songs: [songs.songs[0], songs.songs[0]] };
@@ -80,7 +80,7 @@ let browser;
   assert.equal(await target.page.evaluate(() => JSON.stringify(state.sources.user.songs)), before);
   console.log('PASS invalid duplicate-ID import leaves existing custom songs intact');
   assert.deepEqual(errors, []);
-  console.log('ALL PASS; confirmed backup coverage limits are reported above');
+  console.log('ALL PASS; legacy playlist-only export limitations are reported above');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {
   if (browser) await browser.close();
   server.closeAllConnections(); server.close();

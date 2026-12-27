@@ -5,7 +5,19 @@
 > `beta.1` / `beta.2` / `beta.00000` counter. See "Versioning scheme" below
 > for the full policy. This is not optional and not a "just this once."
 
-# Next Gen Worship — Worship Song App (v5.1.29-alpha)
+# Next Gen Worship — Worship Song App (v5.1.31-alpha)
+
+## 5.1.31-alpha
+
+- Retains 5.1.29-alpha and restores the documented behavior of the unpublished 5.1.30-alpha update-status fix.
+- Ask the active service worker which release it serves before reporting that the app is current. If the page is from a different release, offer Restart even when no worker is waiting.
+- If the worker cannot identify its release, report an unsuccessful check rather than claiming the app is current.
+- Preserve unavailable playlist entries and their ordering, explain how to restore them, confirm incomplete presentation queues, and support keyboard reordering.
+- Preserve presentation history on browser Forward and Back. Keep presentation media errors and save status visible with descriptions hidden.
+- Treat full lyric sentences ending in a colon as sung text in the reader, search and presentation.
+- Save successfully refreshed books for the current release before updating refresh status. Include assigned catalog song labels in compatible User Songs backups.
+- Port v1's canonical HTML redirect handling to keep offline navigation reliable on static hosts. Bound oversized JSON imports.
+- Keep analytics collection isolated pending an alpha-specific collector and channel.
 
 ## 5.1.29-alpha
 

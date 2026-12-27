@@ -14,6 +14,10 @@ function splitLyricSectionLabel(rawLine) {
   if (!match) return null;
   const label = match[1].trim();
   if (!label) return null;
+  // Full lyric sentences may end in a colon. Keep these in the song unless
+  // the prefix identifies a familiar section (including numbered labels).
+  if (!match[2].trim() && label.split(/\s+/).length >= 5
+      && !/^(?:verse|chorus|pre[- ]?chorus|bridge|refrain|intro|outro|interlude|instrumental|tag|ending|дахилт|гүүр|бадаг)\b/i.test(label)) return null;
   return {
     label,
     content: match[2].replace(/^\s+/, ''),

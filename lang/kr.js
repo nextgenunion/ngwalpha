@@ -338,6 +338,12 @@ window.SONGBOOK_LANG.kr = {
   toastUserSongsImportFailed: "파일을 가져오지 못했습니다",
   editBtn: "편집",
   doneBtn: "완료",
+  playlistReorderKeyboard: "위아래 화살표 키 사용",
+  playlistMoved: (n) => "이동한 위치" + " " + n,
+  playlistSongUnavailable: "곡을 사용할 수 없음",
+  playlistSongLoading: "찬송가 불러오는 중…",
+  playlistSongUnavailableHelp: "곡을 복원하거나 인터넷에 연결해 주세요.",
+  playlistIncompletePresentation: (missing, total) => `${total}곡 중 ${missing}곡을 사용할 수 없습니다. 사용 가능한 곡만 발표할까요?`,
   reorderHandle: "끌어서 순서 변경",
   songOptionsAria: "곡 옵션",
 
